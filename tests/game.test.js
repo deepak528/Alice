@@ -2012,7 +2012,7 @@ test('the Tulgey Wood: the Cat waits one step before the portal, his tree beside
   assert.equal(Math.abs(g.catTree.x - cat.x) + Math.abs(g.catTree.y - cat.y), 1);
   assert.equal(L.isOpen(g, g.catTree.x, g.catTree.y), false);
   const onWay = new Set(g.mainPath.map((p) => key(g, p.x, p.y)));
-  assert.deepEqual(g.props.map((p) => p.kind), L.WOOD.critters);
+  assert.deepEqual(g.props.map((p) => p.kind), L.WOOD.critters.filter((k) => k !== g.visitor.kind));   // (one is out for a stroll: see replay variety 2)
   for (const p of g.props) assert.ok(!onWay.has(key(g, p.x, p.y)), 'the creatures never stand in the way');
   g.alice = { x: g.props[0].x, y: g.props[0].y };   // bumping into one: it answers, and Alice stays put
   const next = Object.keys(L.DIRS).find((d) => L.isOpen(g, g.alice.x + L.DIRS[d][0], g.alice.y + L.DIRS[d][1]));
@@ -2961,4 +2961,125 @@ test('soldier sneak stuck help: caught twice, the Rabbit’s tip as the padlock 
 test('soldier sneak stuck help in the page: the Rabbit’s tip (recordable), and a gold ring round the bush to hide in', () => {
   assert.match(page, /ev\.hint === 'tip'[^]*?rabbitTip\('Psst, Alice! Wait inside a green bush[^']*', spot, 6000\)/);
   assert.match(page, /const hint = L\.sneakHint\(game\);[^]*?sk\.hintRing\.visible = !!hint/);
+});
+
+// Replay variety, round 2: hidden treasures, a wandering visitor and the day's sky, in the mazes of Follow the White
+// Rabbit, the Tea Party and the Tulgey Wood.
+const EXTRA_CHAPTERS = { chase: { chase: true }, tea: { story: true }, wood: { wood: true } };
+function extrasGame(chapter, seed, difficulty = 'easy') {
+  return L.createGame({ seed, difficulty, ...EXTRA_CHAPTERS[chapter] });
+}
+
+test('replay variety 2: three treasures in every maze, off the way, clear of everything, and reachable', () => {
+  for (const chapter of Object.keys(EXTRA_CHAPTERS)) for (const d of DIFFS) for (const seed of SEEDS) {
+    const g = extrasGame(chapter, seed, d), area = L.extrasArea(g), where = `${chapter} ${d} seed ${seed}`;
+    assert.equal(g.treasures.length, L.EXTRAS.treasures, where);
+    assert.ok(g.treasures.every((t) => t.kind === L.EXTRAS.kinds[chapter] && !t.taken), where);
+    assert.equal(new Set(g.treasures.map((t) => key(g, t.x, t.y))).size, g.treasures.length, `${where}: each on its own tile`);
+    const onWay = new Set(g.mainPath.map((p) => key(g, p.x, p.y)));
+    const things = [g.start, g.exit, g.caterpillar, g.choir, g.table, g.seat, g.secret, g.catTree, g.jabberwock, ...g.creatures, ...g.props, ...g.roses,
+      ...g.treats, ...(g.sizers || []), ...(g.blocks || []), ...(g.friends || [])].filter(Boolean).map((p) => key(g, p.x, p.y));
+    // Everything in reach once the Cat's trees have melted away and Alice has shrunk for the little doors (the latch gate
+    // and the bridge's gap are no walls to the search).
+    const open = { ...g, grid: Uint8Array.from(g.grid) };
+    if (g.secret) open.grid[key(g, g.secret.x, g.secret.y)] = 0;
+    for (const door of g.doors || []) open.grid[key(g, door.x, door.y)] = 0;   // (tiny Alice goes through the little doors)
+    const prev = L.bfs(open, g.start.x, g.start.y);
+    for (const t of g.treasures) {
+      assert.ok(L.isOpen(g, t.x, t.y) && t.x >= area.x0 && t.x <= area.x1, `${where}: in the maze`);
+      assert.ok(!onWay.has(key(g, t.x, t.y)), `${where}: off the way`);
+      assert.ok(!things.includes(key(g, t.x, t.y)), `${where}: clear of everything`);
+      assert.notEqual(prev[key(g, t.x, t.y)], -1, `${where}: reachable`);
+    }
+  }
+});
+
+test('replay variety 2: the same seed gives the same extras; seeds between them give every sky and visitor', () => {
+  for (const chapter of Object.keys(EXTRA_CHAPTERS)) {
+    const a = extrasGame(chapter, 99), b = extrasGame(chapter, 99), skies = new Set(), visitors = new Set();
+    assert.deepEqual([a.treasures, a.visitor, a.sky], [b.treasures, b.visitor, b.sky]);
+    for (const seed of SEEDS) {
+      const g = extrasGame(chapter, seed);
+      skies.add(g.sky);
+      visitors.add(g.visitor.kind);
+    }
+    assert.deepEqual([...skies].sort(), [0, 1, 2], `${chapter}: every sky`);
+    assert.deepEqual([...visitors].sort(), [...L.EXTRAS.visitors[chapter]].sort(), `${chapter}: every visitor`);
+  }
+  for (const g of [L.createGame({ seed: 5 }), L.createGame({ seed: 5, board: true }), L.createGame({ seed: 5, castle: true })]) {
+    assert.ok(!g.treasures || !g.treasures.length, 'no treasures outside those three mazes');
+    assert.ok(!g.visitor);
+  }
+});
+
+test('replay variety 2: in the Wood, the visitor is one of its odd creatures, out of its dead end for a stroll', () => {
+  for (const seed of SEEDS.slice(0, 40)) {
+    const g = extrasGame('wood', seed, 'medium');
+    assert.equal(g.props.length + 1, L.WOOD.critters.length);
+    assert.ok(!g.props.some((p) => p.kind === g.visitor.kind));
+  }
+});
+
+test('replay variety 2: the visitor strolls the maze, never onto Alice, a treasure or anything in the way', () => {
+  for (const chapter of Object.keys(EXTRA_CHAPTERS)) for (const seed of SEEDS.slice(0, 40)) {
+    const g = extrasGame(chapter, seed, 'medium'), area = L.extrasArea(g), v = g.visitor, seenAt = new Set();
+    for (let i = 0; i < 400; i++) {
+      L.tick(g);
+      if (g.status !== 'playing') break;
+      seenAt.add(key(g, v.x, v.y));
+      assert.ok(L.isOpen(g, v.x, v.y) && v.x >= area.x0 && v.x <= area.x1, `${chapter} seed ${seed}: in the maze`);
+      assert.ok(!(v.x === g.alice.x && v.y === g.alice.y), 'never on Alice');
+      assert.ok(!g.treasures.some((t) => t.x === v.x && t.y === v.y), 'never on a treasure');
+      assert.ok(!g.props.some((p) => p.x === v.x && p.y === v.y) && !g.roses.some((r) => r.x === v.x && r.y === v.y), 'never on anything in the way');
+    }
+    assert.ok(seenAt.size > 3, `${chapter} seed ${seed}: it gets about`);
+  }
+});
+
+test('replay variety 2: walking into the visitor, it says hello and scuttles out of her way (it never blocks her)', () => {
+  for (const chapter of Object.keys(EXTRA_CHAPTERS)) for (const seed of SEEDS.slice(0, 40)) {
+    const g = extrasGame(chapter, seed), v = g.visitor;
+    // Alice beside the visitor, in the maze, walking into it.
+    const from = Object.values(L.DIRS).map(([dx, dy]) => ({ x: v.x + dx, y: v.y + dy })).find((p) => L.isOpen(g, p.x, p.y) && p.x >= L.extrasArea(g).x0
+      && !g.props.some((k) => k.x === p.x && k.y === p.y) && !g.creatures.some((c) => c.x === p.x && c.y === p.y) && !g.roses.some((r) => r.x === p.x && r.y === p.y)
+      && !(g.blocks || []).some((b) => b.x === p.x && b.y === p.y) && !(g.caterpillar && g.caterpillar.x === p.x && g.caterpillar.y === p.y) && !(g.choir && g.choir.x === p.x && g.choir.y === p.y));
+    if (!from) continue;
+    g.alice = { ...from };
+    g.small = chapter === 'tea';   // (in the Tea Party's maze she's tiny)
+    const at = { x: v.x, y: v.y }, dir = Object.keys(L.DIRS).find((d) => from.x + L.DIRS[d][0] === at.x && from.y + L.DIRS[d][1] === at.y);
+    const events = L.move(g, dir), hello = events.find((e) => e.type === 'visitor');
+    assert.ok(hello && hello.text && hello.says, `${chapter} seed ${seed}: hello`);
+    assert.deepEqual(g.alice, at, 'Alice walks on');
+    assert.ok(!(v.x === at.x && v.y === at.y), 'and it has moved out of her way');
+    assert.ok(L.isOpen(g, v.x, v.y));
+    assert.equal(v.bumps, 1);
+  }
+});
+
+test('replay variety 2: stepping on a treasure picks it up; the last one cheers', () => {
+  for (const chapter of Object.keys(EXTRA_CHAPTERS)) {
+    const g = extrasGame(chapter, 77);
+    g.visitor = null;
+    g.small = false;
+    g.treasures.forEach((t, i) => {
+      const from = Object.values(L.DIRS).map(([dx, dy]) => ({ x: t.x + dx, y: t.y + dy })).find((p) => L.isOpen(g, p.x, p.y));
+      g.alice = { ...from };
+      const dir = Object.keys(L.DIRS).find((d) => from.x + L.DIRS[d][0] === t.x && from.y + L.DIRS[d][1] === t.y);
+      const found = L.move(g, dir).find((e) => e.type === 'treasure');
+      assert.ok(found, `${chapter}: treasure ${i} found`);
+      assert.ok(t.taken);
+      assert.equal(found.all, i === g.treasures.length - 1);
+      assert.match(found.text, found.all ? /All the/ : new RegExp(`\\(${i + 1} of ${g.treasures.length}\\)`));
+    });
+    assert.equal(L.move(g, Object.keys(L.DIRS).find((d) => L.isOpen(g, g.alice.x + L.DIRS[d][0], g.alice.y + L.DIRS[d][1]))).filter((e) => e.type === 'treasure').length, 0, 'nothing twice');
+  }
+});
+
+test('replay variety 2 in the page: the treasure counter, the visitor’s hello, the day’s sky and its weather', () => {
+  assert.match(page, /className: got === all\.length \? 'slot held roses' : 'slot roses', textContent: `\$\{info\.emoji\} \$\{got\}\/\$\{all\.length\}`/);
+  assert.match(page, /case 'visitor':[^]*?speak\('visitor', ev\.says/);
+  assert.match(page, /case 'treasure':[^]*?if \(ev\.all\) confetti\(\)/);
+  assert.match(page, /look = skyLook\(\)/);
+  for (const theme of ['home', 'garden', 'wood']) assert.match(page, new RegExp(`\\n    ${theme}: \\[`), `${theme}: two more moods`);
+  for (const kind of Object.keys(L.TREASURES)) assert.match(page, new RegExp(`${kind}: build\\w+3d`), `${kind}: a 3D model`);
 });
