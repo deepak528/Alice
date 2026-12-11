@@ -395,7 +395,7 @@
   #teacups:has(#cups-fish:not([hidden])) .card { zoom: .62; max-width: 400px; }
   body:has(#riddle:not([hidden])) #dpad, body:has(#teacups:not([hidden])) #dpad { visibility: hidden; }
   @media (max-width: 560px) { #riddle.overlay, #teacups.overlay { justify-content: center; padding-right: 16px; } }   /* a phone: no room beside it */
-  #letters .roses { width: auto; padding: 0 8px; font-size: .95rem; white-space: nowrap; }
+  #letters .roses, #inventory .roses { width: auto; padding: 0 8px; font-size: .95rem; white-space: nowrap; }
   /* The fall down the rabbit hole: over the 3D scene just a hint to skip; in 2D (or without 3D) a dreamy card. */
   #fall {
     position: fixed; inset: 0; z-index: 9; cursor: pointer;
@@ -1354,7 +1354,7 @@ const MazeLogic = (() => {
     };
     reveal(state);
     if (layout) for (let y = 0; y < height; y++) for (let x = 0; x <= layout.landing.x1 + 1; x++) state.seen[y * width + x] = 1;   // the whole lawn, in the light
-    return state;
+    return addExtras(state);
   }
 
   function createWood(seed, difficulty, fog) {
@@ -1391,7 +1391,7 @@ const MazeLogic = (() => {
       steps: 0, fog, seen: new Uint8Array(width * height), status: 'playing', invuln: 0, ticks: 0,
     };
     reveal(state);
-    return state;
+    return addExtras(state);
   }
 
   // The Tulgey Wood's way in (see SNEAK), with the wood's `maze` to its right, all joined along row `mid`: the meadow,
@@ -1885,6 +1885,147 @@ const MazeLogic = (() => {
 
   function isVisible(state, x, y) {
     return !state.fog || inSight(state, x, y);
+  }
+
+  // Replay variety, round 2: a little different each game, from the game's seed but through a stream of its own, so every
+  // maze is laid out exactly as before. In the mazes of Follow the White Rabbit, the Tea Party and the Tulgey Wood:
+  // - little treasures (`treasures` of them) tucked into dead ends off the way, a different set each game: carrots, jam
+  //   tarts or golden acorns. Optional, never in the way: Alice just walks over one to pick it up.
+  // - a friendly visitor who wanders the maze, a step every `visitorMs` (picked from `visitors`; in the Wood it's one of
+  //   its odd creatures, who leaves its dead end to go for a stroll). It never blocks her: bumped into, it says hello and
+  //   scuttles past her.
+  // - the day's sky (`sky`: 0 is the chapter's own, 1 and 2 other moods; see SKY_MOODS in the scene).
+  const EXTRAS = {
+    treasures: 3, visitorMs: 1100, skies: 3,
+    kinds: { chase: 'carrot', tea: 'tart', wood: 'acorn' },
+    visitors: { chase: ['gardenhog', 'tortoise'], tea: ['hedgehog', 'tortoise'], wood: WOOD.critters },
+  };
+  const TREASURES = {
+    carrot: { emoji: '🥕', name: 'carrot', many: 'carrots', found: 'A crunchy carrot, hidden in the hedge!', all: 'All the carrots found! What a sharp-eyed explorer!' },
+    tart: { emoji: '🥧', name: 'jam tart', many: 'jam tarts', found: 'A jam tart! Somebody has hidden the Queen’s tarts all over the maze.', all: 'All the jam tarts found! What a sharp-eyed explorer!' },
+    acorn: { emoji: '🌰', name: 'golden acorn', many: 'golden acorns', found: 'A golden acorn, shining in the leaves!', all: 'All the golden acorns found! What a treasure hunter!' },
+  };
+  const VISITOR_SAYS = {
+    gardenhog: ['A hedgehog snuffles past Alice’s shoes. Sniff, sniff!', 'Sniff, sniff!'],
+    tortoise: ['A tortoise plods by, very slowly, on his way somewhere important.', 'Excuse me, coming through!'],
+    hedgehog: ['One of the Queen’s croquet hedgehogs has run away! It rolls right past Alice.', 'Shh! Don’t tell the Queen!'],
+    pencilbird: ['A pencil-bird out for a stroll scribbles a hello on the moss.', 'Scribble, scribble!'],
+    mirrorbird: ['A mirror-bird waddles by and shows Alice her own face.', 'Look at you!'],
+    umbrellabird: ['An umbrella-bird bobs past, umbrella up, just in case.', 'Plip! Plop!'],
+    hornduck: ['A horn-duck waddles round the corner and honks hello.', 'HONK!'],
+  };
+
+  // Where a chapter's maze lies, in columns (not its lawns, meadows or clearings); null where there are no extras.
+  function extrasArea(state) {
+    if (state.chase) return { x0: state.garden.x1 + 2, x1: state.width - 2 };
+    if (state.tea) return { x0: state.landing.x1 + 5, x1: state.room.x0 - 1 };
+    if (state.wood) return { x0: state.sneak.x1 + 2, x1: state.width - 2 };
+    return null;
+  }
+
+  // The tiles where something already stands (or that are special), so treasures and the visitor keep clear of them.
+  function takenTiles(state) {
+    const out = new Set(), add = (p) => { if (p) out.add(p.y * state.width + p.x); };
+    [state.start, state.exit, state.bottle, state.caterpillar, state.choir, state.table, state.seat, state.secret, state.catTree,
+      state.jabberwock && state.jabberwock.wakes, state.jabberwock, ...state.creatures, ...state.items, ...state.props, ...state.roses,
+      ...state.treats, ...(state.sizers || []), ...(state.blocks || []), ...(state.friends || []), ...(state.decor || [])].forEach(add);
+    if (state.doors) for (const d of state.doors) add(d.sign);
+    return out;
+  }
+
+  function addExtras(state) {
+    const area = extrasArea(state), at = (x, y) => y * state.width + x;
+    state.treasures = [];
+    state.visitor = null;
+    state.sky = 0;
+    if (!area) return state;
+    const rng = makeRng((state.seed ^ 0x5e1f0a3) >>> 0), chapter = state.chase ? 'chase' : state.tea ? 'tea' : 'wood';
+    state.sky = Math.floor(rng() * EXTRAS.skies);
+    const taken = takenTiles(state), onWay = new Set(state.mainPath.map((p) => at(p.x, p.y))), ends = [], aside = [], open = [];
+    for (let y = 1; y < state.height - 1; y++) for (let x = area.x0; x <= area.x1; x++) {
+      if (!isOpen(state, x, y) || taken.has(at(x, y))) continue;
+      open.push({ x, y });
+      if (!onWay.has(at(x, y))) (neighbors(state, x, y).length === 1 ? ends : aside).push({ x, y });
+    }
+    // The treasures: the first dead end at random, then each next as far as can be from those already chosen. (A small
+    // maze whose dead ends are all taken by roses and the like tucks the rest anywhere off the way.)
+    shuffle(ends, rng);
+    shuffle(aside, rng);
+    const kind = EXTRAS.kinds[chapter], far = (p, list) => Math.min(...list.map((q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y)));
+    for (const pool of [ends, aside]) {
+      while (state.treasures.length < EXTRAS.treasures && pool.length) {
+        let i = 0;
+        if (state.treasures.length) pool.forEach((e, k) => { if (far(e, state.treasures) > far(pool[i], state.treasures)) i = k; });
+        const [e] = pool.splice(i, 1);
+        state.treasures.push({ kind, x: e.x, y: e.y, taken: false });
+      }
+    }
+    // The visitor: somewhere in the maze clear of all that, and not too near where Alice comes in.
+    const kinds = EXTRAS.visitors[chapter], who = kinds[Math.floor(rng() * kinds.length)], gate = state.mainPath.find((p) => p.x >= area.x0) || state.start;
+    const spots = open.filter((p) => !state.treasures.some((t) => t.x === p.x && t.y === p.y) && Math.abs(p.x - gate.x) + Math.abs(p.y - gate.y) > 4);
+    if (spots.length) {
+      const p = spots[Math.floor(rng() * spots.length)];
+      state.visitor = { kind: who, x: p.x, y: p.y, from: null, ms: 0, roll: Math.floor(rng() * 0x100000000) >>> 0, bumps: 0 };
+      if (state.wood) state.props = state.props.filter((c) => c.kind !== who);   // it left its dead end for a stroll
+    }
+    return state;
+  }
+
+  // The visitor's own dice (kept as a number on it, so the state stays plain data): a number from 0 up to 1.
+  function visitorRoll(v) {
+    v.roll = (v.roll + 0x6D2B79F5) >>> 0;
+    let t = v.roll;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  // Where the visitor may step from (x, y): open, in the maze, clear of everything and everyone (Alice included).
+  function visitorWays(state, x, y) {
+    const area = extrasArea(state), taken = takenTiles(state);
+    for (const k of state.treasures) if (!k.taken) taken.add(k.y * state.width + k.x);   // (it leaves the treasures be)
+    return neighbors(state, x, y).map(([nx, ny]) => ({ x: nx, y: ny })).filter((p) => p.x >= area.x0 && p.x <= area.x1
+      && !taken.has(p.y * state.width + p.x) && !(p.x === state.alice.x && p.y === state.alice.y)
+      && !(state.rabbit && !state.rabbit.gone && state.rabbit.x === p.x && state.rabbit.y === p.y));
+  }
+
+  // One step of the visitor's stroll, `ms` after the last tick: on along the corridor, turning back only at a dead end.
+  function visitorTick(state, ms) {
+    const v = state.visitor;
+    if (!v) return;
+    v.ms += ms;
+    if (v.ms < EXTRAS.visitorMs) return;
+    v.ms = 0;
+    const ways = visitorWays(state, v.x, v.y), on = ways.filter((p) => !v.from || p.x !== v.from.x || p.y !== v.from.y);
+    const pick = on.length ? on : ways;
+    if (!pick.length) return;
+    const next = pick[Math.floor(visitorRoll(v) * pick.length)];
+    v.from = { x: v.x, y: v.y };
+    v.x = next.x;
+    v.y = next.y;
+  }
+
+  // Alice walks into the visitor: it says hello and scuttles out of her way (on past her if it can, else into the
+  // tile she came from), so it never blocks her.
+  function bumpVisitor(state, from, events) {
+    const v = state.visitor;
+    v.bumps++;
+    const ways = visitorWays(state, v.x, v.y).filter((p) => p.x !== from.x || p.y !== from.y);
+    const to = ways.length ? ways[Math.floor(visitorRoll(v) * ways.length)] : from;
+    v.from = { x: v.x, y: v.y };
+    v.x = to.x;
+    v.y = to.y;
+    v.ms = 0;
+    events.push({ type: 'visitor', visitor: v, text: VISITOR_SAYS[v.kind][0], says: VISITOR_SAYS[v.kind][1] });
+  }
+
+  // Alice steps on a treasure: she picks it up (and, the last one, a cheer).
+  function findTreasure(state, events) {
+    const t = (state.treasures || []).find((k) => !k.taken && k.x === state.alice.x && k.y === state.alice.y);
+    if (!t) return;
+    t.taken = true;
+    const left = state.treasures.filter((k) => !k.taken).length, info = TREASURES[t.kind];
+    events.push({ type: 'treasure', treasure: t, all: left === 0, text: left === 0 ? info.all : `${info.found} (${state.treasures.length - left} of ${state.treasures.length})` });
   }
 
   // Remember every tile Alice has had in sight, so fog can show them dimly later.
@@ -2451,6 +2592,8 @@ const MazeLogic = (() => {
       meet(state, c, events, false);
       return events;   // Alice stays put; if the creature left, the way is now clear
     }
+    const v = state.visitor;
+    if (v && v.x === nx && v.y === ny) bumpVisitor(state, state.alice, events);   // the visitor scuttles out of her way
     state.alice = { x: nx, y: ny };
     state.steps++;
     events.push({ type: 'moved' });
@@ -2503,6 +2646,7 @@ const MazeLogic = (() => {
     }
     reveal(state);
     pickUp(state, events);
+    findTreasure(state, events);
     const treat = state.treats.find((t) => t.dropped && !t.taken && t.x === nx && t.y === ny);
     if (treat) {
       treat.taken = true;
@@ -2552,6 +2696,7 @@ const MazeLogic = (() => {
     jabberwockTick(state, events);
     guardsTick(state, events);
     boardTick(state, events);
+    visitorTick(state, state.cfg.tickMs);
     for (const c of state.creatures) {
       if (c.cleared || !c.wander) continue;
       let next = c.pathIndex + c.dir;
@@ -2574,7 +2719,7 @@ const MazeLogic = (() => {
 
   return {
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
-    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
+    LAWN, GARDEN_SAYS, EXTRAS, TREASURES, VISITOR_SAYS, extrasArea, visitorWays, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
     turn, opposite, followCorridor, castRay, followCamera,
   };
 })();
@@ -2811,6 +2956,26 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       path: ['#d8ccb0', '#b0a080', '#f4ecd8'], haze: '#d8e0f0',
     },
   };
+  // The day's sky (replay variety, round 2): besides each chapter's own sky (game.sky 0), two other moods, laid over it,
+  // each with a little weather of its own: a rainbow opposite the sun, or petals (or, in the wood, leaves) drifting down.
+  const SKY_MOODS = {
+    home: [
+      { top: '#3f7fd0', horizon: '#d6eaff', stars: 0, sun: { color: '#fff4dc', power: 2.9, el: 0.95 }, sky: '#c4d8f4', ambient: 1.7, haze: '#cfe0ee', weather: 'rainbow' },   // a sunny afternoon
+      { top: '#3a2a6a', horizon: '#ff9cb0', stars: 0.3, sun: { color: '#ffbfa8', power: 2.5, el: 0.5 }, sky: '#c8a8d8', ambient: 1.4, haze: '#d898a8', weather: 'petals' },   // a pink sunset
+    ],
+    garden: [
+      { top: '#4a3a8a', horizon: '#ffa0b4', stars: 0.3, sun: { color: '#ffc4a8', power: 2.7, el: 0.5 }, sky: '#cfa8d8', ambient: 1.45, haze: '#e098a8', weather: 'petals' },   // a rosy sunset
+      { top: '#4a88d8', horizon: '#eaf3ff', stars: 0, sun: { color: '#fff4d8', power: 3, el: 0.9 }, sky: '#cfe0f8', ambient: 1.7, haze: '#d8e4f0', weather: 'rainbow' },   // a bright afternoon
+    ],
+    wood: [
+      { top: '#4a7ac8', horizon: '#ffe4b0', sun: { color: '#ffd890', power: 2.9, el: 0.6 }, sky: '#e0d4b8', ambient: 1.7, haze: '#e8dcb8', weather: 'leaves' },   // a golden afternoon
+      { top: '#3a80d8', horizon: '#eef8ff', sun: { color: '#ffffff', power: 3, el: 0.85 }, sky: '#d0e8ff', ambient: 1.85, haze: '#d4ecf0', weather: 'rainbow' },   // just after a summer shower
+    ],
+  };
+  const WEATHER_BITS = {   // the colours of what drifts down
+    petals: ['#ffb6c8', '#ff8fae', '#ffffff', '#ffd0dc'], leaves: ['#8cc63f', '#c8d84a', '#f0b83a', '#6aa83a'],
+  };
+
   // Stars at fixed compass directions (azimuth) and heights, so turning feels like turning. Heights are shares of
   // SKY_RISE (radians), as only a sliver of sky shows over the hedges.
   const STARS = Array.from({ length: 80 }, (_, i) => ({
@@ -3066,6 +3231,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     aliceDraw = { ...game.alice };
     rabbitDraw = game.rabbit && { x: game.rabbit.x, y: game.chase ? game.garden.y1 + 1.4 : game.rabbit.y, stride: 0, walk: 0, at: performance.now(), waitingSince: 0 };   // he hops in from the bottom of the lawn (in the Tea Party, he's there already)
     jabberDraw = game.wood && { x: game.jabberwock.x, y: game.jabberwock.y, stride: 0, walk: 0 };
+    visitorDraw = game.visitor && { x: game.visitor.x, y: game.visitor.y, face: 0, walk: 0, rolled: 0, hurry: false };
     guardDraw = game.sneak ? game.sneak.guards.map((g) => ({ x: g.x, y: g.y, walk: 0 })) : [];
     spottedAt = null;
     fishFeeds.length = 0;
@@ -5090,6 +5256,17 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         case 'rabbitAhead': say(ev.text); break;
         case 'dropped': say(ev.text); break;
         case 'treat': sfx('pickup'); say(ev.text); banner(`${L.TREATS[ev.treat.kind].emoji} The Rabbit’s ${L.TREATS[ev.treat.kind].name}`); sparkle(game.alice.x, game.alice.y, ev.treat.kind); renderHud(); break;
+        case 'treasure': {   // a hidden treasure: picked up, counted in the top bar; the last one, a cheer
+          const info = L.TREASURES[ev.treasure.kind], n = game.treasures.length;
+          sfx(ev.all ? 'win' : 'treasure'); say(ev.text); sparkle(game.alice.x, game.alice.y, ev.treasure.kind); renderHud();
+          banner(ev.all ? `${info.emoji} All ${n} ${info.many} found!` : `${info.emoji} ${n - game.treasures.filter((k) => !k.taken).length} of ${n} ${info.many}`);
+          if (ev.all) confetti();
+          break;
+        }
+        case 'visitor':   // the wandering visitor, bumped into: hello, and it scuttles out of her way
+          sfx('squeak'); say(ev.text); speak('visitor', ev.says, 1800); pokes.set('visitor', now);
+          if (visitorDraw) visitorDraw.hurry = true;
+          break;
         case 'gardenFriend':   // a garden friend on the landing lawn: it stirs, and answers
           sfx('blocked'); say(ev.text); pokes.set(ev.friend.kind, now); pop(ev.friend.x, ev.friend.y, FRIEND_POPS[ev.friend.kind] || '✨');
           break;
@@ -5345,6 +5522,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       if (tr.taken) { slot.className = 'slot held'; slot.replaceChildren(toolIcon(tr.kind)); slot.title = `The White Rabbit’s ${info.name}`; }
       else { slot.className = 'slot'; slot.textContent = '?'; slot.title = 'Something the Rabbit might drop…'; }
       return slot;
+    }), ...(game.treasures && game.treasures.length ? [game.treasures] : []).map((all) => {   // the hidden treasures found so far
+      const info = L.TREASURES[all[0].kind], got = all.filter((k) => k.taken).length;
+      return Object.assign(document.createElement('span'), {
+        className: got === all.length ? 'slot held roses' : 'slot roses', textContent: `${info.emoji} ${got}/${all.length}`, title: `Hidden ${info.many} found`,
+      });
     }));
     el.btnView.textContent = is3d() ? '3D' : '2D';
     el.btnCamera.textContent = CAMERA_SAYS[settings.camera][0];
@@ -5582,8 +5764,26 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     pos.y += (target.y - pos.y) * k;
   }
 
+  // ---------- Replay variety, round 2: the hidden treasures and the wandering visitor (see L.EXTRAS) ----------
+  let visitorDraw = null;   // where the visitor shows, walking smoothly from tile to tile: which way it faces, how far it's walked
+  const VISITOR_EMOJI = { gardenhog: '🦔', hedgehog: '🦔', tortoise: '🐢', pencilbird: '✏️', mirrorbird: '🪞', umbrellabird: '☂️', hornduck: '🦆' };
+  const VISITOR_SCALE = { hedgehog: 1.5, tortoise: 0.8 };   // its 3D model's size, where it isn't 1
+  const VISITOR_STEP_MS = 800, VISITOR_HURRY_MS = 260;   // how long it takes over a tile: strolling, and scuttling out of Alice's way
+  function visitorWalk(dt) {
+    const v = game.visitor, d = visitorDraw, dx = v.x - d.x, dy = v.y - d.y, far = Math.hypot(dx, dy);
+    if (far > 3) { d.x = v.x; d.y = v.y; return; }
+    if (far < 0.001) { d.walk = Math.max(0, d.walk - dt / 200); d.hurry = false; return; }
+    const step = Math.min(far, dt / (d.hurry ? VISITOR_HURRY_MS : VISITOR_STEP_MS));
+    d.x += (dx / far) * step;
+    d.y += (dy / far) * step;
+    d.rolled += step;
+    d.walk = Math.min(1, d.walk + dt / 150);
+    d.face = Math.atan2(dx, dy);
+  }
+
   function animate(dt) {
     const k = Math.min(1, dt / 70), bx = aliceDraw.x, by = aliceDraw.y;
+    if (visitorDraw && game.visitor) visitorWalk(dt);
     approach(aliceDraw, game.alice, k);
     if (escort) {   // frozen where she was caught, then marched back, step by step, between two soldiers
       const { march, done } = escortParts(escort, performance.now()), m = smooth01(march);
@@ -5823,6 +6023,19 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       for (const b of game.blocks) if (!b.open && seen(b.x, b.y)) emoji(ctx, '🚧', (b.x + 0.5) * t, (b.y + 0.5) * t, t * 0.75);
       for (const d of game.decor) emoji(ctx, DECOR_EMOJI[d.kind] || '🪴', (d.x + 0.5) * t, (d.y + 0.5) * t, t * 0.85);
       for (const f of game.friends || []) emoji(ctx, FRIEND_EMOJI[f.kind] || '✨', (f.x + 0.5) * t, (f.y + 0.5) * t, t * 0.75);
+    }
+
+    for (const k of game.treasures || []) {   // the hidden treasures, glowing a little, once seen
+      if (k.taken || !seen(k.x, k.y)) continue;
+      const cx = (k.x + 0.5) * t, cy = (k.y + 0.45 - 0.05 * Math.sin(now / 350 + k.x)) * t, glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, t * 0.45);
+      glow.addColorStop(0, 'rgba(255, 236, 160, .8)');
+      glow.addColorStop(1, 'rgba(255, 236, 160, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - t * 0.45, cy - t * 0.45, t * 0.9, t * 0.9);
+      emoji(ctx, L.TREASURES[k.kind].emoji, cx, cy, t * 0.6);
+    }
+    if (visitorDraw && game.visitor && L.isVisible(game, game.visitor.x, game.visitor.y)) {   // the wandering visitor, while in sight
+      emoji(ctx, VISITOR_EMOJI[game.visitor.kind] || '✨', (visitorDraw.x + 0.5) * t, (visitorDraw.y + 0.5 - 0.06 * visitorDraw.walk * Math.abs(Math.sin(visitorDraw.rolled * Math.PI))) * t, t * 0.7);
     }
 
     const cat = game.caterpillar;   // the Caterpillar on his mushroom (Map 2.0), until Alice has grown
@@ -6113,6 +6326,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (who === 'caterpillar') return game.caterpillar && { x: game.caterpillar.x, y: game.caterpillar.y, tall: 0.55 };
     if (who === 'grin') return grin && { x: grin.x, y: grin.y, tall: 0.75 };
     if (who === 'door') return doorTalk && { x: doorTalk.x, y: doorTalk.y, tall: 0.35 };
+    if (who === 'visitor') return visitorDraw && { x: visitorDraw.x, y: visitorDraw.y, tall: 0.35 };
     const p = game.props.find((k) => k.kind === who);
     return p && { x: p.x, y: p.y, tall: who === 'dinah' ? 0.3 : game.wood ? 0.4 : game.tea ? 0.55 : game.board ? 0.85 : 0.6 };
   }
@@ -7532,7 +7746,16 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // The tools, painted in the same storybook style: a pot of red paint, a dog bone, a teacup, the "EAT ME" cake and
   // the White Rabbit's pocket watch. Each fits a unit square with the origin in the middle and is painted once per pixel size.
-  const TOOL_PAINTERS = { paint: paintPaint, bone: paintBone, teacup: paintTeacup, snack: paintCake, watch: paintWatch, bottle: paintBottle, gloves: paintGloves, fan: paintFan, key: paintGoldenKey };
+  // The hidden treasures (L.TREASURES) are painted from their emoji, filling the square.
+  const paintEmoji = (char) => (g) => {
+    const px = g.canvas.width;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    emoji(g, char, px / 2, px / 2, px * 0.86);
+    g.restore();
+  };
+  const TOOL_PAINTERS = { paint: paintPaint, bone: paintBone, teacup: paintTeacup, snack: paintCake, watch: paintWatch, bottle: paintBottle, gloves: paintGloves, fan: paintFan, key: paintGoldenKey,
+    ...Object.fromEntries(Object.entries(L.TREASURES).map(([kind, info]) => [kind, paintEmoji(info.emoji)])) };
   const toolSprites = new Map(), toolIconUrls = new Map();
 
   function toolSprite(tool, px) {
@@ -8721,14 +8944,73 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return world.themes.get(settings.destination);
   }
 
+  // This chapter's sky, in today's mood (see SKY_MOODS).
+  function skyLook() {
+    const base = SKY[settings.destination], mood = game && game.sky ? (SKY_MOODS[settings.destination] || [])[game.sky - 1] : null;
+    return mood ? { ...base, ...mood, sun: { ...base.sun, ...mood.sun } } : base;
+  }
+
+  // The day's weather in 3D (see SKY_MOODS): a rainbow far off in the sky, opposite the sun, rising out of the hedges; or
+  // petals (leaves, in the wood) drifting down all round Alice, tumbling as they fall. None for those who asked for calm.
+  const RAINBOW = { far: 120, r: 70, band: 9, drop: 22 };
+  function skyWeather(look, own) {
+    if (look.weather === 'rainbow') {
+      const { far, r, band, drop } = RAINBOW, mesh = new THREE.Mesh(own(new THREE.RingGeometry(r - band, r, 72, 1, 0, Math.PI)), own(new THREE.ShaderMaterial({
+        uniforms: { inner: { value: r - band }, outer: { value: r } },
+        vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: [
+          'uniform float inner, outer;',
+          'varying vec2 vP;',
+          'vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }',
+          'void main() {',
+          '  float t = (length(vP) - inner) / (outer - inner);',
+          '  vec3 c = mix(vec3(1.0), hue(0.78 * (1.0 - t)), 0.55);',
+          `  gl_FragColor = vec4(c, 0.42 * sin(t * 3.14159) * smoothstep(${drop.toFixed(1)}, ${(drop + 14).toFixed(1)}, vP.y));`,
+          '  #include <colorspace_fragment>',
+          '}',
+        ].join('\n'),
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      })));
+      const toward = (a) => new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      mesh.position.copy(toward(look.sun.az + Math.PI).multiplyScalar(far)).setY(-drop);
+      mesh.lookAt(0, -drop, 0);
+      return { sky: mesh, animate() {} };
+    }
+    if (!WEATHER_BITS[look.weather] || CALM_MOTION) return null;
+    const N = 70, BOX = 9, TOP = 3.2, colors = WEATHER_BITS[look.weather], leaf = look.weather === 'leaves';
+    const mesh = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(leaf ? 0.07 : 0.05, leaf ? 0.05 : 0.04)),
+      own(fogged(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }))), N);
+    const rnd = seeded((game.seed % 9973) + 3), bits = Array.from({ length: N }, (_, i) => {
+      mesh.setColorAt(i, new THREE.Color(colors[i % colors.length]));
+      return { x: rnd() * BOX, z: rnd() * BOX, y: rnd() * TOP, fall: 0.25 + rnd() * 0.2, drift: 0.15 + rnd() * 0.2, spin: rnd() * 6, swirl: 0.6 + rnd() };
+    });
+    mesh.frustumCulled = false;
+    const at = new THREE.Object3D(), wrap = (v, c) => c - BOX / 2 + ((((v - c + BOX / 2) % BOX) + BOX) % BOX);
+    return {
+      group: mesh,
+      animate(now, camera) {   // each falls and drifts with the breeze, wrapped round the camera so they always surround it
+        const s = now / 1000, cx = camera.position.x, cz = camera.position.z;
+        bits.forEach((b, i) => {
+          at.position.set(wrap(b.x + b.drift * s + 0.3 * Math.sin(s * b.swirl + b.spin), cx), TOP - ((((b.y + b.fall * s) % TOP) + TOP) % TOP), wrap(b.z + 0.2 * Math.cos(s * b.swirl + b.spin), cz));
+          at.rotation.set(s * b.swirl + b.spin, s * 0.7 + b.spin, s * 0.5);
+          at.updateMatrix();
+          mesh.setMatrixAt(i, at.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+    };
+  }
+
   // This maze in the world: hedges, the path, the pictures standing in it, and the light for this destination.
   function buildMaze3d() {
-    const { scene, sun, hemi, sky } = world, { width: w, height: h } = game, art = themeArt(), look = SKY[settings.destination];
+    const { scene, sun, hemi, sky } = world, { width: w, height: h } = game, art = themeArt(), look = skyLook();
     if (world.maze) {
       scene.remove(world.maze.group);
       for (const thing of world.maze.trash) thing.dispose();
       if (world.maze.skyline) world.maze.skyline.group.removeFromParent();
+      if (world.maze.weather && world.maze.weather.sky) world.maze.weather.sky.removeFromParent();
     }
+    world.look = look;
     const group = new THREE.Group(), trash = [];
     const own = (thing) => { trash.push(thing); return thing; };
 
@@ -9082,6 +9364,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     // ...and the garden at home: Alice's sister and Dinah on the lawn, his gloves and fan, the butterflies, his paw prints.
     const props = game.props.map((p) => ({ p, model: model(p.kind), shadow: shadow(p.kind === 'dinah' ? 0.4 : game.tea ? 0.5 : 0.8) }));
     const treats = game.treats.map((tr) => ({ tr, model: model(tr.kind), shadow: shadow(0.3) }));
+    // The hidden treasures, and the visitor wandering the maze.
+    const treasures = (game.treasures || []).map((k) => ({ k, model: model(k.kind), shadow: shadow(0.3) }));
+    const visitor = game.visitor && { model: model(game.visitor.kind), shadow: shadow(0.45) };
     const flies = butterflies.map((b) => {
       const kit = modelKit(), made = buildButterfly3d(kit, b.color);
       trash.push(...kit.mats, ...kit.textures);
@@ -9125,11 +9410,14 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     sky.moon.material.color.set(look.moon);
     const skyline = game.chase ? chapterOneSky(own) : null;   // Follow the White Rabbit: clouds, and the balloon
     if (skyline) sky.group.add(skyline.group);
+    const weather = skyWeather(look, own);   // the day's weather: a rainbow, or petals or leaves drifting down
+    if (weather && weather.sky) sky.group.add(weather.sky);
+    if (weather && weather.group) group.add(weather.group);
 
     scene.add(group);
     const board = game.board && boardScene(group, model, shadow, own);
     const castle = game.castle && castleScene(group, model, shadow, own);
-    world.maze = { group, trash, items, creatures, caterpillar, table, rabbit, bottle, exit, props, treats, flies, prints, roses, choir, croquet3d, sneak, wood, board, castle, hedges: [hedges, cores, ...dressing], landing, skyline };
+    world.maze = { group, trash, items, creatures, caterpillar, table, rabbit, bottle, exit, props, treats, treasures, visitor, flies, prints, roses, choir, croquet3d, sneak, wood, board, castle, hedges: [hedges, cores, ...dressing], landing, skyline, weather };
     world.builtFor = game;
     world.theme = settings.destination;
   }
@@ -9137,7 +9425,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function draw3d(now) {
     if (!world || !world.maze) return;
     const { renderer, scene, camera, sky } = world, W = boardW, H = boardH;
-    const follow = settings.camera !== 'eyes', shoulder = settings.camera === 'shoulder', look = SKY[settings.destination];
+    const follow = settings.camera !== 'eyes', shoulder = settings.camera === 'shoulder', look = world.look || SKY[settings.destination];
     const pr = Math.min(dpr, 2), size = `${W}x${H}@${pr}`;
     if (world.size !== size) {
       world.size = size;
@@ -9276,6 +9564,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     sky.group.position.copy(camera.position);
     sky.stars.material.opacity = 0.8 * look.stars;
     if (world.maze.skyline) world.maze.skyline.animate(now, camera);
+    if (world.maze.weather) world.maze.weather.animate(now, camera);
 
     updateAlice(now, updateModels(now, fogAt));
     renderer.render(scene, camera);
@@ -9673,6 +9962,27 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       model.group.rotation.y = now / 1600 + tr.x;
       ground(shadow, x, z, 0.6);
       stand(model, x, z, lift, 1);
+    }
+    for (const { k, model, shadow } of maze.treasures) {   // the hidden treasures, bobbing and turning till picked up
+      model.group.visible = shadow.visible = !k.taken;
+      if (k.taken) continue;
+      const x = k.x + 0.5, z = k.y + 0.5, lift = 0.14 + 0.05 * Math.sin(now / 350 + k.x);
+      model.group.position.set(x, lift, z);
+      model.group.rotation.y = now / 1400 + k.y;
+      ground(shadow, x, z, 0.6);
+      stand(model, x, z, lift, 1);
+    }
+    if (maze.visitor && game.visitor && visitorDraw) {   // the visitor, strolling along with a waddle (the croquet hedgehog rolls)
+      const { model, shadow } = maze.visitor, d = visitorDraw, kind = game.visitor.kind, size = VISITOR_SCALE[kind] || 1;
+      const x = d.x + 0.5, z = d.y + 0.5, swing = CALM_MOTION ? 0 : d.walk * Math.sin(d.rolled * Math.PI * 2);
+      const hop = kind === 'hedgehog' ? 0 : 0.025 * Math.abs(swing);
+      model.group.position.set(x, hop, z);
+      model.group.rotation.set(0, d.face, kind === 'hedgehog' ? 0 : 0.1 * swing);
+      model.group.scale.setScalar(size);
+      if (model.body && kind === 'hedgehog') model.body.rotation.x = d.rolled / (HEDGEHOG_R * size);
+      model.animate(now, now - (pokes.get('visitor') ?? -1e9) < 2200 ? 1 : 0, true);
+      ground(shadow, x, z, 0.5);
+      stand(model, x, z, hop, 1);
     }
     maze.flies.forEach((fly, i) => {
       const b = butterflies[i];
@@ -10156,6 +10466,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const XRAY_ALL = () => true;
   const XRAY = {
     paint: XRAY_ALL, bone: XRAY_ALL, teacup: XRAY_ALL, snack: XRAY_ALL, watch: XRAY_ALL, bottle: XRAY_ALL, gloves: XRAY_ALL, fan: XRAY_ALL,
+    carrot: XRAY_ALL, tart: XRAY_ALL, acorn: XRAY_ALL,   // the hidden treasures
     caterpillar: (mesh, model) => mesh.parent === model.children[0],   // the stem, cap and spots, not his body on top
   };
   function xray(model, which) {
@@ -11868,10 +12179,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     neck.add(eyes);
     for (const side of [-1, 1]) put(new THREE.SphereGeometry(0.007, 6, 5), DARK, eyes, side * 0.024, 0, 0);
     const since = gardenPoke(), IN = 0.15, OUT = 0.24;   // how far forward its head is, tucked in and pushed out
-    const animate = (now = 0, poke = 0) => {
+    const animate = (now = 0, poke = 0, awake = false) => {   // (awake: out for a stroll, head out and eyes open)
       const t = since(now, poke);
       shell.position.y = 0.003 * Math.sin(now / 1100);   // breathing
-      let out = 0, open = false;
+      let out = awake && t >= 3000 ? 1 : 0, open = awake && t >= 3000 && woodBlink(now, 4100) === 1;
       if (t < 400) out = smooth01(t / 400);   // out it comes...
       else if (t < 1500) { out = 1; open = t > 450 && !(t > 950 && t < 1070); }   // ...a look round, and a blink...
       else if (t < 3000) out = 1 - smooth01((t - 1500) / 1500);   // ...and slowly back in
@@ -13588,6 +13899,52 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return { group, animate() {} };
   }
 
+  // The hidden treasures in 3D, each about 0.2 across (they bob and turn above the path, like the tools): a carrot with
+  // its leafy top, a jam tart with a glossy red heart of jam, and a golden acorn in its cap.
+  function treasureKit(kit) {
+    const group = new THREE.Group();
+    const put = (geo, params, x = 0, y = 0, z = 0, parent = group) => {
+      const mesh = new THREE.Mesh(geo, kit.mat(params));
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+    return { group, put };
+  }
+  function buildCarrot3d(kit) {
+    const { group, put } = treasureKit(kit), carrot = new THREE.Group();
+    group.add(carrot);
+    carrot.rotation.z = 0.5;   // tipped over a little, so it reads as a carrot from the side
+    put(kit.lathe([[-0.11, 0], [-0.1, 0.006], [-0.06, 0.017], [0, 0.027], [0.06, 0.034], [0.085, 0.033], [0.095, 0.022], [0.1, 0]], 14), { color: '#f27a1e', roughness: 0.55 }, 0, 0, 0, carrot);
+    for (const y of [-0.07, -0.035, 0, 0.035, 0.065]) put(new THREE.TorusGeometry(0.012 + (y + 0.11) * 0.11, 0.0025, 4, 14).rotateX(Math.PI / 2), { color: '#d85f10', roughness: 0.7 }, 0, y, 0, carrot);   // its little rings
+    for (let i = 0; i < 4; i++) {   // the leafy top
+      const a = (i / 4) * Math.PI * 2, leaf = put(new THREE.ConeGeometry(0.012, 0.09, 5), { color: '#4caf3a', roughness: 0.7 }, 0.012 * Math.cos(a), 0.14, 0.012 * Math.sin(a), carrot);
+      leaf.rotation.set(0.35 * Math.sin(a), 0, -0.35 * Math.cos(a));
+    }
+    return { group, animate() {} };
+  }
+  function buildTart3d(kit) {
+    const { group, put } = treasureKit(kit);
+    put(kit.lathe([[0, 0], [0, 0.075], [0.004, 0.088], [0.03, 0.095], [0.038, 0.088], [0.034, 0.072], [0.026, 0]], 22), { color: '#e2a75c', roughness: 0.8 });   // the pastry case
+    put(new THREE.TorusGeometry(0.082, 0.012, 6, 22).rotateX(Math.PI / 2), { color: '#d4924a', roughness: 0.8 }, 0, 0.032, 0);   // its crimped rim
+    const heart = new THREE.Shape();
+    heart.moveTo(0, -0.05);
+    heart.bezierCurveTo(-0.07, -0.005, -0.045, 0.05, 0, 0.022);
+    heart.bezierCurveTo(0.045, 0.05, 0.07, -0.005, 0, -0.05);
+    put(new THREE.ExtrudeGeometry(heart, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 }).rotateX(-Math.PI / 2),
+      { color: '#d0183a', roughness: 0.2 }, 0, 0.028, 0);   // the jam, a glossy red heart
+    return { group, animate() {} };
+  }
+  function buildAcorn3d(kit) {
+    const { group, put } = treasureKit(kit), GOLD = { color: '#f2c230', roughness: 0.3, metalness: 0.6, emissive: '#5a4000' };
+    put(new THREE.SphereGeometry(0.05, 16, 12).scale(1, 1.3, 1), GOLD, 0, 0.06, 0);   // the nut
+    put(new THREE.ConeGeometry(0.012, 0.03, 8).rotateX(Math.PI), GOLD, 0, -0.005, 0);   // its little point
+    put(new THREE.SphereGeometry(0.056, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1), { color: '#8a5a26', roughness: 0.95 }, 0, 0.095, 0);   // the cap
+    put(new THREE.CylinderGeometry(0.006, 0.008, 0.04, 6), { color: '#6a4220', roughness: 0.9 }, 0.004, 0.148, 0).rotation.z = -0.3;   // its stalk
+    return { group, animate() {} };
+  }
+
   const MODELS_3D_BOARD = {
     guard: buildGuard3d, knight: buildKnight3d, bishop: buildBishop3d, rook: buildRook3d,
     feasttable: buildFeastTable3d, redqueen: buildRedQueen3d, whitequeen: buildWhiteQueen3d,
@@ -13612,6 +13969,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     chains: buildChains3d,
     fishviolet: (kit) => buildFish3d(kit, '#9b5cff', '#b07cff'), fishgolden: (kit) => buildFish3d(kit, '#ffb52e', '#ffcf5a'),
     fishblue: (kit) => buildFish3d(kit, '#3fa9ff', '#7cc8ff'), fishgreedy: (kit) => buildFish3d(kit, '#7d8790', null, 2),
+    carrot: buildCarrot3d, tart: buildTart3d, acorn: buildAcorn3d,   // the hidden treasures
     hedgehog: (kit) => buildHedgehog3d(kit, '#3a7ad8'), queenhog: (kit) => buildHedgehog3d(kit, '#d4202f'), soldier: buildCardSoldier3d,   // croquet's
     ...MODELS_3D_WOOD,   // the Tulgey Wood's
     ...MODELS_3D_BOARD,   // the Looking-Glass's
@@ -16918,6 +17276,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     hurt: [[330, 0, 0.12, 'square', 0.06], [247, 0.1, 0.12, 'square', 0.06], [185, 0.2, 0.25, 'square', 0.06]],
     win: [[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.35], [784, 0.62, 0.12], [1047, 0.75, 0.5]],
     lose: [[392, 0, 0.2, 'triangle'], [330, 0.2, 0.2, 'triangle'], [262, 0.4, 0.45, 'triangle']],
+    treasure: [[784, 0, 0.08], [1047, 0.07, 0.08], [1319, 0.14, 0.08], [1568, 0.21, 0.3]],   // a hidden treasure found: a twinkle
+    squeak: [[620, 0, 0.07, 'triangle', 0.06], [880, 0.07, 0.12, 'triangle', 0.06]],   // the wandering visitor says hello
     roar: [[110, 0, 0.3, 'sawtooth', 0.05], [92, 0.22, 0.4, 'sawtooth', 0.06], [73, 0.5, 0.55, 'sawtooth', 0.05]],   // the Jabberwock, more grumble than fright
   };
 
