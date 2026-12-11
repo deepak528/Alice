@@ -449,7 +449,7 @@
   <div class="card">
     <h1 class="title"><small>Alice in</small><span>Mazeland</span></h1>
     <div class="cast" aria-hidden="true">🎩👑😸🐰🐕</div>
-    <p class="tagline">Follow the White Rabbit down the rabbit hole, all the way to the Mad Hatter’s tea party!</p>
+    <p class="tagline">Follow the White Rabbit down the rabbit hole, through Wonderland and the Looking-Glass!</p>
     <div class="name-row"><label for="set-name">👧 My name</label>
       <input type="text" id="set-name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type your name">
       <button type="button" id="btn-name-edit" class="name-edit" aria-label="Change my name" title="Change my name" hidden>✏️</button></div>
@@ -2828,6 +2828,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const TAP_GAP_MS = 90;   // shortest gap between steps from rapid tapping (held arrows use L.WALK)
   const SETTINGS_KEY = 'alice-in-mazeland:settings';
   const CHAPTERS_KEY = 'alice-in-mazeland:chapters';   // the story's chapters reached on this device
+  const LAST_KEY = 'alice-in-mazeland:last';           // the chapter last played on this device, till The Story's end
   const STICKERS_KEY = 'alice-in-mazeland:stickers';   // the chapters' stickers given on this device
   const NAME_KEY = 'alice-in-mazeland:name';           // the player's name, typed in the menu, on this device
   const DIFF_NOTES = {   // under the menu's level buttons
@@ -2886,6 +2887,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   let settings = loadSettings();
   let reached = loadReached();
   let stickers = loadStickers();
+  let lastChapter = loadLast();   // the chapter last played (not Chapter 1), offered in the menu when the game opens
   let playerName = (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } })();
   let pickedChapter = null;   // the chapter card tapped in the menu (Start adventure begins it)
   let urlSeed = parseInt(params.get('seed'), 10);
@@ -2985,14 +2987,30 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // Alice enters a chapter: it's reached (its card in the menu unlocks).
   function enterChapter(step) {
     if (!step) return;
+    rememberLast(step);
     reached = L.chaptersReached(reached, step);
     try { localStorage.setItem(CHAPTERS_KEY, JSON.stringify(reached)); } catch { /* private mode: it just won't be remembered */ }
   }
 
+  // The chapter last played (the castle is kept apart from the Looking-Glass's board), so that after the game is closed
+  // and opened again the menu can offer to carry on there. Forgotten at The Story's end (null), so it starts afresh.
+  function rememberLast(step) {
+    lastChapter = step === 'bunny' ? null : step;
+    try { if (lastChapter) localStorage.setItem(LAST_KEY, lastChapter); else localStorage.removeItem(LAST_KEY); } catch { /* private mode: it just won't be remembered */ }
+  }
+  function loadLast() {
+    let step = null;
+    try { step = localStorage.getItem(LAST_KEY); } catch { /* unreadable: start afresh */ }
+    return step === 'castle' || L.CHAPTERS.some((c) => c.id === step && c.id !== 'bunny' && reached.includes(c.id)) ? step : null;
+  }
+  const lastName = (step) => (step === 'castle' ? 'The White Queen’s castle' : L.CHAPTERS.find((c) => c.id === step).name);
+  const lastNumber = (step) => L.CHAPTERS.findIndex((c) => c.id === (step === 'castle' ? 'board' : step)) + 1;
+
   // The menu's chapter cards: tapping a reached one picks it (Start adventure then begins it afresh); the rest are locked.
   // The one Start adventure begins (the picked one, else Chapter 1, or ?debug&step=…'s) has a bold border.
   function renderChapters() {
-    const chosen = pickedChapter || (params.has('debug') && ['wood', 'board', 'castle'].includes(params.get('step')) ? params.get('step') : 'bunny');
+    const carryOn = !game && lastChapter && (lastChapter === 'castle' ? 'board' : lastChapter);   // just opened, mid-story: Carry on's chapter
+    const chosen = pickedChapter || carryOn || (params.has('debug') && ['wood', 'board', 'castle'].includes(params.get('step')) ? params.get('step') : 'bunny');
     el.chapters.replaceChildren(...L.CHAPTERS.map((c, i) => {
       const open = reached.includes(c.id), card = document.createElement('button');
       card.className = c.id === chosen ? 'chapter-card selected' : 'chapter-card';
@@ -3001,7 +3019,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       card.setAttribute('aria-label', `Chapter ${i + 1}: ${c.name}${open ? '' : ' (locked)'}`);
       card.innerHTML = `<span class="pic" aria-hidden="true">${c.icon}</span><span class="number">Chapter ${i + 1}</span><span class="name"></span>${open ? '' : '<span class="lock" aria-hidden="true">🔒</span>'}`;
       card.querySelector('.name').textContent = c.name;
-      if (open) card.addEventListener('click', () => { pickedChapter = c.id; renderChapters(); });
+      if (open) card.addEventListener('click', () => { pickedChapter = c.id; syncMenu(); });
       return card;
     }));
     el.stickers.replaceChildren(...L.CHAPTERS.map((c, i) => {
@@ -3044,10 +3062,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.music.checked = settings.music;
     for (const b of el.levels.children) b.setAttribute('aria-pressed', String(b.dataset.level === settings.difficulty));
     el.levelNote.textContent = DIFF_NOTES[settings.difficulty];
-    const canResume = game && game.status === 'playing';
-    el.btnResume.hidden = !canResume;
-    el.btnStart.textContent = canResume ? 'Start a new maze' : 'Start adventure';
-    el.btnStart.className = canResume ? 'secondary' : 'primary';
+    const canResume = game && game.status === 'playing', carryOn = !game && !!lastChapter;   // carry on: just opened, mid-story
+    el.btnResume.hidden = !canResume && !carryOn;
+    el.btnResume.textContent = carryOn ? `▶️ Carry on: Chapter ${lastNumber(lastChapter)}, ${lastName(lastChapter)}` : 'Resume';
+    el.btnStart.textContent = carryOn && pickedChapter ? `Start Chapter ${lastNumber(pickedChapter)}` : carryOn ? '🔁 Start again from the beginning' : canResume ? 'Start a new maze' : 'Start adventure';
+    el.btnStart.className = canResume || carryOn ? 'secondary' : 'primary';
     renderChapters();
   }
 
@@ -3059,6 +3078,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (castle) step = 'board';
     storyStep = story ? step : null;
     enterChapter(storyStep);
+    if (castle && storyStep) rememberLast('castle');   // (the Looking-Glass's last part: carry on from the castle)
     const theme = destinationOf(settings.map, step);
     if (theme !== settings.destination) { settings.destination = theme; document.body.dataset.theme = theme; }
     game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle });
@@ -3323,7 +3343,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
   const WOOD_INTRO = [   // timed so the storyteller finishes each caption before the next bubble
     [0, () => caption('📖 The Tulgey Wood', 1800, true)],
-    [2000, () => caption('Through the gate, the path wound into a sunny wood, where nothing was quite what it seemed…', 6000, true)],
+    [2000, () => caption('Through the gate lay a sunny wood, with tall trees, red toadstools and a river winding through it…', 6000, true)],
     [8200, () => speak('rabbit', 'Psst! Alice! Over here!', 2400, true)],
     [11000, () => speak('rabbit', 'The Cheshire Cat is hiding somewhere in this wood. Can you find him?', 4600, true)],
     [16000, () => speak('rabbit', 'First, cross the bridge over the river. A plank is missing… but the fish will help you.', 5400, true)],
@@ -4825,6 +4845,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   function resume() {
+    if (!game) { pickedChapter = null; startChapter(lastChapter); return; }   // just opened: on from the start of the chapter last played
     if (game.difficulty !== settings.difficulty) { startChapter(game.castle ? 'castle' : storyStep); return; }   // a new level: this chapter afresh
     el.menu.hidden = true;
     holdOff();
@@ -4885,6 +4906,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function finish(kind) {
     endKind = kind;
     if (kind === 'won') game.status = 'won';   // over: the menu offers a new start, not Resume
+    if (kind === 'won' && game.castle) rememberLast('bunny');   // The Story's end: next time it starts afresh
     finishedAt = performance.now();
     setTimeout(showEnd, kind === 'won' ? 1400 : 800);
   }
