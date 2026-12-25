@@ -8804,13 +8804,16 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   // Where the Christmas trees stand: [x, z, how big]. Always in or just past a hedge, never on ground Samyra can walk
-  // on, so nothing about a maze changes: a pair near where she starts and one near the way out, and in Follow the White
-  // Rabbit one more in the hedge between the lawn and the maze.
+  // on, so nothing about a maze changes: a pair near where she starts, one near the way out, and one more in the hedge at
+  // the far side of the opening lawns (clear of the Tea Party's little doors).
   function christmasTrees() {
     const { width: w, height: h, start, exit } = game, far = game.board ? 0.4 : 0.9;
     const trees = [[start.x + 3.5, -far, 1.25], [start.x + 3.5, h + far, 1.25], [Math.min(w - 2, exit.x - 2.5), exit.y > h / 2 ? h + far : -far, 1.25]];
-    if (game.garden) {
-      const x = game.garden.x1 + 1, y = [-2, 2, -3, 3, -4, 4].map((d) => start.y + d).find((at) => at > 0 && at < h - 1 && game.grid[at * w + x] === 1);
+    if (game.sneak) for (const [i, z] of [0.5, h - 0.5].entries()) trees[i] = [L.SNEAK.meadow + 0.5, z, 0.95];   // the Tulgey Wood: either side of the meadow's end
+    const lawn = game.garden || game.landing;
+    if (lawn) {
+      const x = lawn.x1 + 1, y = [-2, 2, -3, 3, -4, 4].map((d) => start.y + d)
+        .find((at) => at > 0 && at < h - 1 && game.grid[at * w + x] === 1 && !(game.doors || []).some((d) => Math.abs(d.y - at) < 1));
       if (y !== undefined) trees.push([x + 0.5, y + 0.5, 0.8]);
     }
     return trees;
@@ -9142,7 +9145,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const christmas = festive ? christmasScene(own) : null;
     if (christmas) {
       group.add(christmas.group);
-      for (const lawn of [yard, game.landing]) if (lawn) group.add(snowyLawn(own, lawn.x0, lawn.y0, lawn.x1 - lawn.x0 + 1, lawn.y1 - lawn.y0 + 1));
+      const meadow = game.sneak && { x0: 1, y0: 1, x1: L.SNEAK.meadow, y1: h - 2 };
+      for (const lawn of [yard, game.landing, meadow]) if (lawn) group.add(snowyLawn(own, lawn.x0, lawn.y0, lawn.x1 - lawn.x0 + 1, lawn.y1 - lawn.y0 + 1));
     }
     // The Tulgey Wood: its hidden path is a hedge of its own that sinks into the ground and rises again (see updateWood).
     // Then the twisted trees, glowing toadstools, fireflies and mist.
@@ -9157,7 +9161,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       });
       leaves.castShadow = leaves.receiveShadow = inner.receiveShadow = true;
       leaves.customDepthMaterial = world.hedgeDepth;
-      const dressing = woodDressing(walls, tall, rnd, own);
+      const clear = festive ? walls.filter(([x, y]) => christmasTrees().every(([tx, tz]) => Math.hypot(x + 0.5 - tx, y + 0.5 - tz) > 2)) : walls;   // room for the Christmas trees
+      const dressing = woodDressing(clear, tall, rnd, own);
       group.add(leaves, inner, ...dressing.meshes);
       wood = { cells, leaves, inner, tall, dressing, at: null, portal: 0, matrix: new THREE.Matrix4() };
     }
