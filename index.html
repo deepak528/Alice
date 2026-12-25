@@ -179,6 +179,7 @@
     background: rgba(20, 14, 30, .45); backdrop-filter: blur(3px);
   }
   #menu.overlay { z-index: 12; }   /* above every card, so nothing can be tapped through it */
+  #menu .card { max-width: 540px; }
   #restart-ask.overlay { z-index: 11; }
   #restart-ask h2 { text-align: center; }
   .card {
@@ -421,6 +422,7 @@
   #fall.card-view h2 { animation: drift 3s ease-in-out infinite alternate; }
   #fall.slide { touch-action: none; user-select: none; -webkit-user-select: none; }
   #fall.slide p { max-width: 34em; font-size: 1rem; }
+  #fall.sleigh p { padding: 8px 18px; border-radius: 18px; background: rgba(74, 24, 56, .62); opacity: 1; }   /* readable over all that sugar */
   body:has(#fall.slide:not([hidden])) #dpad { z-index: 10; }   /* the mud slide: the arrows lean Alice */
   @keyframes drift { from { transform: translateY(-14px) rotate(-3deg); } to { transform: translateY(14px) rotate(3deg); } }
   @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -4886,7 +4888,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (fall.sound) fall.sound.gain.setTargetAtTime(0.0001, audio.currentTime, 0.15);   // a skipped fall hushes quickly
     fall = null;
     el.fall.hidden = true;
-    el.fall.classList.remove('slide');
+    el.fall.classList.remove('slide', 'sleigh');
   }
 
   // After the Tea Party: a card as Alice goes through the garden gate (a tap or key skips it), then the Tulgey Wood.
@@ -4935,7 +4937,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const ride = L.slideGame();
     fall = { at: performance.now(), next: 'home', slide: { ...SLEIGH_RIDE, ride, hold: 0, last: 0, said: false }, scene: sleighScene(ride), sound: sleighSound(L.SLEIGH.ms / 1000) };
     el.fall.classList.remove('card-view');
-    el.fall.classList.add('slide');
+    el.fall.classList.add('slide', 'sleigh');
     el.fallIcon.hidden = true;
     el.fallTitle.textContent = 'Up, up and away in Santa’s sleigh!';
     say('Hold tight! Santa’s sleigh flies up over the Land of Sweets…');
@@ -9883,7 +9885,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const low = (0.35 + 0.65 * tiny) * big;   // while she's tiny the camera comes down (and in) with her
     let eye = (EYE_HEIGHT + (CALM_MOTION ? 0 : Math.abs(Math.sin(bobPhase)) * bobAmp * BOB_HEIGHT)) * aliceSize, trail = 0;
     if (shoulder) {   // close behind her right shoulder, at about her head height, so she shows at the left
-      const near = (0.6 + 0.4 * tiny) * big, at = L.shoulderCamera(game, cam.x, cam.y, cam.dx, cam.dy, SHOULDER.back * near, SHOULDER.side * near);
+      const near = (0.6 + 0.4 * tiny) * big, at = L.shoulderCamera(cameraMaze(), cam.x, cam.y, cam.dx, cam.dy, SHOULDER.back * near, SHOULDER.side * near);
       cam.x = at.x;
       cam.y = at.y;
       trail = Math.hypot(at.dist, at.side);
@@ -9894,7 +9896,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       const stretch = zoom > 0 ? 1 + FOLLOW.out * zoom : 1 + FOLLOW.in * zoom, ax = cam.x, ay = cam.y;
       // A little out to her right, looking straight ahead: she shows left of centre, and the middle stays clear.
       const near = (0.6 + 0.4 * tiny) * big, back = FOLLOW.back * stretch * near, side = FOLLOW.side * near;
-      const at = L.shoulderCamera(game, cam.x, cam.y, cam.dx, cam.dy, back, side);
+      const at = L.shoulderCamera(cameraMaze(), cam.x, cam.y, cam.dx, cam.dy, back, side);
       cam.x = at.x;
       cam.y = at.y;
       trail = Math.hypot(at.dist, at.side);
@@ -9909,7 +9911,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     let horizonShare = shoulder ? SHOULDER.horizon : follow ? FOLLOW.horizon : 0.5;
     if (arrival) {   // landing: a camera just in front of her, looking at her, swinging round to its usual place at the end
       const pose = arrivalPose(now), k = pose.settle, ax = aliceDraw.x + 0.5, az = aliceDraw.y + 0.5;
-      const front = L.followCamera(game, ax, az, -Math.cos(camAngle), -Math.sin(camAngle), 1.1);
+      const front = L.followCamera(cameraMaze(), ax, az, -Math.cos(camAngle), -Math.sin(camAngle), 1.1);
       const watch = { x: front.x, y: 0.5 + pose.lift, z: front.y }, target = { x: ax, y: 0.38 + pose.lift, z: az };   // level with her, never looking up
       cam.x = watch.x + (cam.x - watch.x) * k;
       cam.y = watch.z + (cam.y - watch.z) * k;
@@ -10043,7 +10045,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     drawBubbles(now);
     // No mini-map in Follow the White Rabbit (the Rabbit shows the way), on the Looking-Glass's open board, once the Tea Party's maze is done and Alice is out on
     // the lawn, or while a riddle or puzzle card is open.
-    if (showMap && !game.chase && !game.board && !game.candy && !game.greeted && !woodIntro && el.riddle.hidden && el.cups.hidden) drawMiniMap(W);   // (nor over an opening's speech bubbles)
+    if (showMap && !game.chase && !game.board && !game.candy && !game.waking && !game.greeted && !woodIntro && el.riddle.hidden && el.cups.hidden) drawMiniMap(W);   // (nor over an opening's speech bubbles)
   }
 
   // The creatures, tools and exit standing in the maze. Tools bob and turn slowly over their shadows. Wanderers face the way they're going and walk there; the others turn to
@@ -10403,8 +10405,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         else model.animate(now, 0, 0);
       } else if (p.kind === 'sister') model.animate(now, now - (pokes.get(p.kind) ?? -1e9) < 2200 ? 1 : 0, saying('sister', now));
       else model.animate(now, k.draw || now - (pokes.get(p.kind) ?? -1e9) < 2200 ? 1 : 0);   // (awake, leading the way)
-      ground(shadow, x, z, 0.5);
-      stand(model, x, z, 0, 1);
+      if (game.candy && game.status === 'won') {   // Santa's sleigh: up she hops, on to the seat
+        k.hop = Math.min(1, (k.hop ?? 0) + Math.min(100, now - (k.hopAt ?? now)) / 700);
+        k.hopAt = now;
+        const at = model.group.position, to = world.maze.candy.sleigh.group.position, up = smooth01(k.hop);
+        at.set(x + (to.x - 0.22 - x) * up, SLEIGH_SEAT.y * SLEIGH_AT.scale * up + 0.5 * Math.sin(Math.PI * k.hop), z + (to.z + 0.1 - z) * up);
+        model.group.rotation.y = -Math.PI / 2;
+      }
+      ground(shadow, x, z, k.hop ? 0 : 0.5);
+      if (!game.candy) stand(model, x, z, 0, 1);   // (on the sugar path she's always just ahead: Alice needn't fade to show her)
     }
     for (const { tr, model, shadow } of maze.treats) {   // the gloves and fan, once dropped, until Alice picks them up
       const show = tr.dropped && !tr.taken;
@@ -10835,7 +10844,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       return mesh;
     };
     const look = (params) => own(fogged(new THREE.MeshStandardMaterial({ roughness: 0.85, ...params })));
-    const BREAD = look({ color: GINGERBREAD }), PAINT = look({ vertexColors: true, roughness: 0.6 }), DARK = look({ color: '#7a3f20', roughness: 0.6 });
+    const BREAD = look({ color: '#c97a3c', emissive: '#7a3a12', emissiveIntensity: 0.35 }), PAINT = look({ vertexColors: true, roughness: 0.6 }), DARK = look({ color: '#8a4824', emissive: '#4a2010', emissiveIntensity: 0.4, roughness: 0.6 });
     const GLOW = look({ color: '#ffe08a', emissive: '#ffb53c', emissiveIntensity: 0.9 }), WARM = look({ color: '#d98a4a', emissive: '#a04c1c', emissiveIntensity: 0.45 });
     const arch = (shape, half, top) => {   // an arched doorway's outline
       shape.moveTo(-half, 0);
@@ -10881,6 +10890,17 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
     for (let i = 0; i <= 10; i++) blob(0.12, x0 - 0.1 + (i / 10) * (long + 0.2), PEAK + 0.24, 0, i % 2 ? '#ff9ac0' : ICING);   // along the ridge
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) blob(0.05, x0 + 0.5 + i * ((long - 1) / 8), 1.35, s * (HALF - 0.02), CANDY_TINTS[(i * 2 + (s > 0 ? 1 : 0)) % 6]);   // sweets along the hall
+    for (const s of [-1, 1]) {   // and more: a chocolate skirting, icing in scallops, a rail of icing, and framed pictures of sweets
+      const z = s * (HALF + 0.01), hall = long - 0.34;
+      trim.push([new THREE.BoxGeometry(hall, 0.5, 0.03).translate(0, 0.25, z), '#8a4a26'], [new THREE.BoxGeometry(hall, 0.05, 0.05).translate(0, 0.52, z), ICING]);
+      for (let x = x0 + 0.35; x < x1 - 0.3; x += 0.16) trim.push([new THREE.SphereGeometry(0.085, 8, 6).scale(1, 1, 0.35).translate(x, TOP - 0.02, z), ICING]);
+      for (let i = 0; i < 4; i++) {
+        const x = x0 + 0.85 + i * ((long - 1.7) / 3), color = CANDY_TINTS[(i * 2 + (s > 0 ? 3 : 0)) % 6];
+        trim.push([new THREE.BoxGeometry(0.46, 0.46, 0.03).translate(x, 0.94, z), '#ffd84a'], [new THREE.BoxGeometry(0.38, 0.38, 0.04).translate(x, 0.94, z), ICING]);
+        blob(0.1, x, 0.95, z, color);
+        for (const e of [-1, 1]) trim.push([new THREE.ConeGeometry(0.075, 0.1, 10).rotateZ(e * Math.PI / 2).translate(x + e * 0.12, 0.95, z - s * 0.03), color]);
+      }
+    }
     trim.push([new THREE.BoxGeometry(0.5, 1, 0.5).translate(x1 - 1, PEAK - 0.1, 1.05), GINGERBREAD], [new THREE.BoxGeometry(0.62, 0.14, 0.62).translate(x1 - 1, PEAK + 0.42, 1.05), ICING]);   // the chimney
     add(candyMerge(trim), PAINT);
     for (const x of [x0 - 0.1, x1 + 0.1]) {   // a big peppermint over each door
@@ -11364,6 +11384,18 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     };
   }
   const ground3d = (mesh, x, z) => { mesh.position.set(x, 0.006, z); mesh.material.opacity = 0.6; };
+
+  // The maze as the camera finds it: the gingerbread house's door, while it's shut, is a wall to it.
+  function cameraMaze() {
+    const c = game.candy;
+    if (!c || c.door.open) return game;
+    const cs = world.maze.candy;
+    if (!cs.shut) {
+      cs.shut = { ...game, grid: game.grid.slice() };
+      cs.shut.grid[c.door.y * game.width + c.door.x] = 1;
+    }
+    return cs.shut;
+  }
 
   // The Land of Sweets, each frame.
   function updateCandy(now, stand, ground) {
