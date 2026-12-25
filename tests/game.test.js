@@ -679,6 +679,28 @@ test('Tea Party has no tools and nobody can hurt Alice: no items, no hearts', ()
   }
 });
 
+test('Tea Party lawn: new door colours and a moved bench and fountain each game, never in the way; a restart keeps them', () => {
+  const looks = new Set();
+  for (const difficulty of DIFFS) {
+    for (const seed of SEEDS.slice(0, 60)) {
+      const g = L.createGame({ seed, difficulty, story: true }), again = L.createGame({ seed, difficulty, story: true });
+      assert.deepEqual([...g.doors.map((d) => d.paint)].sort(), [0, 1, 2], 'pink, blue and yellow, one each');
+      assert.deepEqual([g.doors.map((d) => d.paint), g.decor], [again.doors.map((d) => d.paint), again.decor], 'the same seed: the same lawn');
+      assert.deepEqual(g.decor.slice(0, 2).map((d) => d.kind), ['bench', 'fountain']);
+      const prev = L.bfs(g, g.start.x, g.start.y), z = g.sizers[0];
+      for (const d of g.decor.slice(0, 2)) {
+        assert.equal(g.grid[d.y * g.width + d.x], 1, 'in the way, like a hedge');
+        assert.ok(d.x >= 2 && d.x <= L.TEA.landing - 1 && !(d.x === z.x && d.y === z.y));
+        assert.ok(!(d.y === g.start.y) && !(d.x === g.rabbit.x && d.y === g.rabbit.y), 'not where Alice lands or the Rabbit waits');
+      }
+      assert.notEqual(prev[z.y * g.width + z.x], -1, `${difficulty} seed ${seed}: the mushroom can be reached`);
+      for (const d of g.doors) assert.notEqual(prev[d.y * g.width + L.TEA.landing], -1, 'every little door can be reached');
+      looks.add(JSON.stringify([g.doors.map((d) => d.paint), g.decor]));
+    }
+  }
+  assert.ok(looks.size > 40, `lawns differ from game to game (${looks.size} kinds)`);
+});
+
 test('Home and Wonderland still have tools and hearts', () => {
   for (const difficulty of DIFFS) {
     const g = L.createGame({ seed: 12, difficulty });
@@ -1157,17 +1179,17 @@ test('Tea Party: the Caterpillar hides at the end of a side branch, about three 
 // The tile on the lawn in front of a little door, and the two tiles of the short way behind it.
 const doorFront = (d) => ({ x: d.x - 1, y: d.y });
 const doorWay = (d) => [{ x: d.x + 1, y: d.y }, { x: d.x + 2, y: d.y }];
-test('the Tea Party’s mushroom never stands in front of a little door (with its bush, it would block the way in)', () => {
+test('the Tea Party’s mushroom never stands in front of a little door', () => {
   for (const seed of SEEDS) {
     const g = L.createGame({ seed, difficulty: 'easy', story: true }), m = g.sizers.find((z) => z.kind === 'mushroom');
     for (const d of g.doors) assert.ok(Math.abs(d.y - m.y) > 1 || Math.abs(d.x - m.x) > 1, `seed ${seed}: the mushroom by door ${d.y}`);
   }
 });
 
-test('the landing lawn’s bench (top edge) and fountain (near the bottom) stand in the way, but never block the mushroom or a door', () => {
+test('the landing lawn’s garden (bench, fountain, beds, pots, birdbath) stands in the way, but never blocks the mushroom or a door', () => {
   for (const seed of SEEDS) {
     const g = L.createGame({ seed, difficulty: 'easy', story: true }), r = g.landing, m = g.sizers[0];
-    assert.deepEqual(g.decor.map((d) => d.kind), ['bench', 'fountain']);
+    assert.deepEqual(g.decor.map((d) => d.kind), ['bench', 'fountain', ...L.LAWN.things]);
     for (const d of g.decor) {
       assert.ok(d.x >= r.x0 && d.x <= r.x1 && d.y >= r.y0 && d.y <= r.y1, 'on the landing lawn');
       assert.equal(L.isOpen(g, d.x, d.y), false, 'Alice walks round it');
@@ -1176,6 +1198,43 @@ test('the landing lawn’s bench (top edge) and fountain (near the bottom) stand
     assert.ok(reach(m.x, m.y), `seed ${seed}: the mushroom`);
     for (const d of g.doors) assert.ok(reach(d.x - 1, d.y), `seed ${seed}: in front of door ${d.y}`);
   }
+});
+
+test('the landing lawn’s garden friends: a new spot each game, in the way, and bumping one makes it answer; the whole lawn stays walkable', () => {
+  const spots = new Set(), mushrooms = new Set();
+  for (const difficulty of DIFFS) {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const g = L.createGame({ seed, difficulty, story: true }), at = `${difficulty} seed ${seed}`, r = g.landing;
+      assert.deepEqual(g.friends.map((f) => f.kind), L.LAWN.friends, `${at}: every friend`);
+      const things = [...g.decor, ...g.friends];
+      for (const f of g.friends) {
+        assert.ok(f.x >= r.x0 && f.x < r.x1 && f.y >= r.y0 && f.y <= r.y1 && f.y !== g.start.y, `${at}: on the lawn, off her row and the doors’ column`);
+        assert.equal(L.isOpen(g, f.x, f.y), false, 'Alice walks round it');
+      }
+      for (const a of things) for (const b of things) if (a !== b) assert.ok(Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1, `${at}: ${a.kind} and ${b.kind} not side by side`);
+      const prev = L.bfs(g, g.start.x, g.start.y);
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (L.isOpen(g, x, y)) assert.notEqual(prev[key(g, x, y)], -1, `${at}: (${x}, ${y}) can be reached`);
+      spots.add(JSON.stringify(g.friends));
+      mushrooms.add(`${g.sizers[0].x},${g.sizers[0].y}`);
+    }
+  }
+  assert.ok(spots.size > 100, 'the friends stand somewhere new each game');
+  assert.ok(mushrooms.size > 15, `the mushroom hides in many places (${mushrooms.size})`);
+  const g = L.createGame({ seed: 7, difficulty: 'easy', story: true }), f = g.friends[0];
+  const way = L.pathTo(g, L.bfs(g, g.start.x, g.start.y, (x, y) => L.rabbitAt(g, x, y)), ...Object.values(L.DIRS).map(([dx, dy]) => [f.x + dx, f.y + dy]).find(([x, y]) => L.isOpen(g, x, y) && !L.rabbitAt(g, x, y)));
+  for (const step of way.slice(1)) L.move(g, dirBetween(g.alice, step));
+  const ev = L.move(g, dirBetween(g.alice, f));
+  assert.deepEqual(ev.map((e) => e.type), ['gardenFriend']);
+  assert.equal(ev[0].text, L.GARDEN_SAYS[f.kind]);
+  assert.notDeepEqual(g.alice, { x: f.x, y: f.y }, 'she doesn’t walk through it');
+});
+
+test('the landing lawn’s mushroom glows only after half a minute’s looking, and the grin doesn’t give it away before then', () => {
+  assert.match(page, /const MUSHROOM_GLOW_MS = 30000;/);
+  assert.match(page, /if \(game\.tea && !game\.small && game\.sizers\.some\(\(z\) => !z\.taken\) && playing\(\)\) mushroomSought \+= dt;/);
+  assert.match(page, /mushroomSought < MUSHROOM_GLOW_MS\) return;   \/\/ \(not to the mushroom/);
+  assert.match(page, /glowing = mushroomSought >= MUSHROOM_GLOW_MS/);
+  assert.match(fn('newGame'), /mushroomSought = 0;/);
 });
 
 const doorBend = (d, turn) => [{ x: d.x + 2, y: d.y + turn }, { x: d.x + 2, y: d.y + 2 * turn }];   // a wrong door's way, round its corner
@@ -1192,8 +1251,9 @@ test('the landing lawn: Alice lands full size, the White Rabbit beside her; the 
       assert.equal(g.sizers.length, 1);
       const m = g.sizers[0];
       assert.deepEqual([m.kind, m.taken], ['mushroom', false]);
-      assert.ok([lawn.x0, lawn.x1].includes(m.x) && [lawn.y0, lawn.y1].includes(m.y), `${at}: tucked into a corner of the lawn`);
-      assert.equal(Object.values(L.DIRS).filter(([dx, dy]) => L.isOpen(g, m.x + dx, m.y + dy)).length, 1, 'a bush beside it: in by one side only');
+      assert.ok(m.x >= lawn.x0 && m.x < lawn.x1 && m.y >= lawn.y0 && m.y <= lawn.y1 && m.y !== g.start.y, `${at}: somewhere on the lawn, off her row`);
+      assert.ok(Math.abs(m.x - g.start.x) + Math.abs(m.y - g.start.y) >= L.LAWN.hide, `${at}: not right beside where she lands`);
+      assert.ok(Object.values(L.DIRS).some(([dx, dy]) => [...g.decor, ...g.friends].some((o) => o.x === m.x + dx && o.y === m.y + dy)), `${at}: tucked beside something in the garden`);
       const way = L.pathTo(g, L.bfs(g, g.start.x, g.start.y, (x, y) => L.rabbitAt(g, x, y)), m.x, m.y);
       assert.ok(way, `${at}: the mushroom is in reach from where she lands`);
       for (const p of way) assert.ok(p.x >= lawn.x0 && p.x <= lawn.x1, 'without leaving the lawn');
@@ -1563,24 +1623,23 @@ function walkWood(g, every = Infinity) {
 
 // ---------- The Tulgey Wood's way in: the card soldiers, the bushes, the river and its bridge ----------
 const woodTile = (g, x, y) => g.grid[y * g.width + x];
-// Can Alice sneak past the soldiers at all, taking at most one step a beat? A search over where she is and the beat (the
-// soldiers' beats played out with L.guardBeat, turning round and all), each step checked against the soldiers as they
-// stand, and again after the beat. To be safe, the dry rustly bushes count as open ground.
-function sneakable(g, horizon = 300) {
+// Can Alice creep to the bush with the golden key, and then out through the gate, taking at most one step a beat? A search
+// over where she is, whether she has the key, and the beat (the soldiers' beats played out with L.guardBeat, turning
+// round and all), each step checked against the soldiers as they stand, and again after the beat.
+function sneakable(g, horizon = 400) {
   const s = g.sneak, sim = structuredClone(s), views = [];
   for (let b = 0; b <= horizon; b++) { views.push(sim.guards.map((q) => ({ ...q }))); L.guardBeat(sim, g.height); }
-  const rustly = (x, y) => s.bushes.some((b) => b.rustly && b.x === x && b.y === y);
-  const safe = (x, y, gs) => (L.hidden({ ...g, alice: { x, y } }) && !rustly(x, y)) || !gs.some((q) => L.inView(q, x, y));
-  const seen = new Set([`${s.start.x},${s.start.y},0`]), queue = [[s.start.x, s.start.y, 0]];
+  const safe = (x, y, gs) => L.hidden({ ...g, alice: { x, y } }) || !gs.some((q) => L.inView(q, x, y));
+  const seen = new Set([`${s.start.x},${s.start.y},false,0`]), queue = [[s.start.x, s.start.y, false, 0]];
   for (let q = 0; q < queue.length; q++) {
-    const [x, y, b] = queue[q];
+    const [x, y, had, b] = queue[q];
     if (b >= horizon) continue;
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
+      const nx = x + dx, ny = y + dy, key = had || (nx === s.keyAt.x && ny === s.keyAt.y);
       if (!L.isOpen(g, nx, ny) || nx < s.x0 || !safe(nx, ny, views[b])) continue;
-      if (nx > s.x1) return true;
-      const k = `${nx},${ny},${b + 1}`;
-      if (safe(nx, ny, views[b + 1]) && !seen.has(k)) { seen.add(k); queue.push([nx, ny, b + 1]); }
+      if (nx > s.x1) { if (had) return true; continue; }
+      const k = `${nx},${ny},${key},${b + 1}`;
+      if (safe(nx, ny, views[b + 1]) && !seen.has(k)) { seen.add(k); queue.push([nx, ny, key, b + 1]); }
     }
   }
   return false;
@@ -1695,6 +1754,7 @@ test('spotted: “Halt!”, and back behind the bush by the bridge; caught stepp
   assert.deepEqual(g.alice, s.back);
   // Out of the clearing, into the wood: past them, and they never see her again.
   s.chained = 0;
+  s.key = true;
   g.alice = { x: s.x1, y: mid };
   s.guards.forEach((q, i) => { s.guards[i] = { x: X + L.SNEAK.guards[i], y: 1, dir: -1 }; });
   ev = L.move(g, 'right');
@@ -1707,10 +1767,10 @@ test('spotted: “Halt!”, and back behind the bush by the bridge; caught stepp
 });
 
 test('one soldier now and then turns round and looks the other way a moment, standing still, then marches on', () => {
-  const g = woodGame(31), s = g.sneak, { guard, every, beats } = L.SNEAK.glance, q = s.guards[guard];
+  const g = woodGame(31, 'medium'), s = g.sneak, { every, beats } = L.SNEAK.glance, q = s.guards[s.glancer];
   q.y = 5;
   q.dir = 1;
-  s.beats = every - 1;
+  s.beats = (((every - 1 - s.glanceAt) % every) + every) % every;
   L.tick(g);
   assert.deepEqual([q.dir, q.y, q.hold], [-1, 5, beats], 'turned round, standing');
   for (let k = 1; k < beats; k++) { L.tick(g); assert.equal(q.y, 5); }
@@ -1718,27 +1778,62 @@ test('one soldier now and then turns round and looks the other way a moment, sta
   assert.deepEqual([q.dir, q.y, q.hold], [1, 5, 0], 'and back the way he was going');
 });
 
-test('a dry, rustly bush: the nearest soldier turns to look, and while he looks it doesn’t hide her', () => {
-  const g = woodGame(37), s = g.sneak, X = s.x0 - 1;
-  s.bushes = [{ x: X + 5, y: 6, rustly: true }, { x: X + 9, y: 6, rustly: false }];
-  s.guards[0] = { x: X + 3, y: 2, dir: -1, hold: 0, turnBack: false, alert: false };
-  s.guards[1] = { x: X + 8, y: 11, dir: -1, hold: 0, turnBack: false, alert: false };
-  for (const i of [2, 3]) Object.assign(s.guards[i], { y: 1, dir: -1, hold: 0 });
-  g.alice = { x: X + 5, y: 5 };
-  const ev = L.move(g, 'down');
-  assert.deepEqual(ev.map((e) => e.type), ['moved', 'rustle']);
-  assert.equal(ev[1].guard, 0, 'the nearest one');
-  assert.deepEqual([s.guards[0].dir, s.guards[0].alert, s.guards[0].hold], [1, true, L.SNEAK.rustle.beats], 'he turns her way, and stands looking');
-  assert.ok(!L.hidden(g), 'not hidden while he looks');
-  assert.equal(L.spotter(g), null, 'but he’s too far off to see her');
-  s.guards[0].y = 4;
-  assert.equal(L.spotter(g), s.guards[0], 'nearer, he would');
-  s.guards[0].y = 2;
-  for (let k = 0; k < L.SNEAK.rustle.beats; k++) L.tick(g);
-  assert.ok(!s.guards[0].alert && L.hidden(g), 'he gives up looking, and the bush hides her again');
-  g.alice = { x: X + 9, y: 5 };
-  assert.deepEqual(L.move(g, 'down').map((e) => e.type), ['moved'], 'a green bush never rustles');
-  assert.ok(woodGame(37).sneak.bushes.filter((b) => b.rustly).length === L.SNEAK.bushes.filter(([, n]) => n >= 3).length, 'one in each column of three');
+test('on Easy, no soldier turns round on the way: only at the top and bottom of the clearing', () => {
+  for (const seed of SEEDS.slice(0, 20)) {
+    const g = woodGame(seed), s = g.sneak;
+    for (let k = 0; k < 400; k++) {
+      const before = s.guards.map((q) => ({ ...q }));
+      L.guardBeat(s, g.height);
+      s.guards.forEach((q, i) => {
+        if (q.dir !== before[i].dir) assert.equal(before[i].y, before[i].dir > 0 ? g.height - 2 : 1, `seed ${seed}: only at an end`);
+        assert.equal(q.hold, 0, 'nobody stops');
+      });
+    }
+  }
+});
+
+test('the golden key: in one bush, the same one on a restart, a different one from game to game', () => {
+  const where = new Set();
+  for (const difficulty of DIFFS) {
+    for (const seed of SEEDS) {
+      const s = woodGame(seed, difficulty).sneak, i = s.bushes.findIndex((b) => b.x === s.keyAt.x && b.y === s.keyAt.y);
+      assert.ok(i >= 0, 'in a bush');
+      assert.deepEqual(woodGame(seed, difficulty).sneak.keyAt, s.keyAt);
+      assert.ok(!s.key);
+      where.add(i);
+    }
+  }
+  assert.equal(where.size, 13, 'every bush gets its turn');
+});
+
+test('the soldiers’ gate: locked till Samyra finds the key in its bush; caught, she keeps it', () => {
+  const g = woodGame(37), s = g.sneak, mid = s.start.y, step = (at) => {   // into bush `at`, from above or below
+    const up = at.y > 1 ? 1 : -1;
+    g.alice = { x: at.x, y: at.y - up };
+    s.guards.forEach((q, i) => Object.assign(q, { y: i % 2 ? g.height - 2 : 1, dir: i % 2 ? 1 : -1 }));   // all looking away
+    return L.move(g, up > 0 ? 'down' : 'up');
+  };
+  const gate = () => {
+    g.alice = { x: s.x1, y: mid };
+    return L.move(g, 'right');
+  };
+  assert.deepEqual(s.gate, { x: s.x1 + 1, y: mid });
+  assert.deepEqual(gate().map((e) => [e.type, e.first]), [['gateLocked', true]]);
+  assert.deepEqual(g.alice, { x: s.x1, y: mid }, 'no way through');
+  assert.deepEqual(gate().map((e) => [e.type, e.first]), [['gateLocked', false]]);
+  const empty = s.bushes.find((b) => b.x !== s.keyAt.x || b.y !== s.keyAt.y);
+  assert.deepEqual(step(empty).map((e) => e.type), ['moved', 'noKey']);
+  assert.deepEqual(step(empty).map((e) => e.type), ['moved'], 'an empty bush says so once');
+  assert.deepEqual(step(s.keyAt).map((e) => e.type), ['moved', 'foundKey']);
+  assert.ok(s.key);
+  g.alice = { x: s.x0 + 1, y: mid };
+  s.bushes = s.bushes.filter((b) => b.x !== s.x0 + 1);
+  Object.assign(s.guards[0], { y: mid - 3, dir: 1 });
+  assert.ok(L.move(g, 'right').some((e) => e.type === 'spotted'));
+  assert.ok(s.key, 'caught, she still has it');
+  s.chained = 0;
+  assert.ok(gate().some((e) => e.type === 'sneaked'), 'the key opens the gate');
+  assert.deepEqual(g.alice, s.gate);
 });
 
 test('caught three times, the soldiers march a beat slower', () => {
@@ -1836,7 +1931,7 @@ test('the fish: koi swim slowly in their lanes; three glowing fish and a greedy 
   }
 });
 
-test('feeding the fish: each glowing fish under the gap brings a piece; the greedy one or a koi, and the last piece slips back', () => {
+test('feeding the fish: each glowing fish under the gap brings a piece; a koi’s gulp is harmless, the greedy one’s and the last piece slips back', () => {
   const g = woodGame(19), br = g.bridge, { n, glows, pieces } = L.FISH;
   const when = (ok) => { for (let t = 0; t < 200; t += 0.02) if (ok(t)) return t; assert.fail('never'); };
   // A koi gets them: nothing to slip back yet.
@@ -1862,14 +1957,73 @@ test('feeding the fish: each glowing fish under the gap brings a piece; the gree
   assert.equal(L.underGap(g, n, 0), Math.abs(L.fishAt(g, n, 0).z - (br.y + 0.5)) < L.FISH.under);
 });
 
-test('200 Tulgey Woods: there is always a way to sneak past the soldiers, hiding in the bushes', () => {
-  for (const seed of SEEDS) assert.ok(sneakable(woodGame(seed)), `seed ${seed}`);
+test('feeding the fish: a koi’s gulp costs nothing; three misses in a row bring a tip, and the greedy fish swims off', () => {
+  const g = woodGame(23), br = g.bridge, { tipAfter, away, ease } = L.FISH;
+  const when = (ok, from = 0) => { for (let t = from; t < from + 400; t += 0.02) if (ok(t)) return t; assert.fail('never'); };
+  const glowing = (t) => { const who = L.crumbsTo(g, t); return who !== null && who !== L.GREEDY; };
+  const t1 = when(glowing);
+  assert.equal(L.feedFish(g, t1)[0].type, 'piece');
+  // A koi gets the next crumbs: the piece stays put.
+  const koi = L.feedFish(g, when((t) => L.crumbsTo(g, t) === null, t1));
+  assert.deepEqual([koi[0].type, koi[0].slipped, br.fed.length], ['missed', null, 1]);
+  assert.match(koi[0].text, /in the ring/);
+  // A success clears the misses; then misses in a row, up to the tip.
+  assert.equal(br.misses, 1);
+  const t2 = when(glowing, t1 + 1);
+  L.feedFish(g, t2);
+  assert.equal(br.misses, 0, 'a piece clears the misses');
+  let t = t2, last = [];
+  for (let k = 0; k < tipAfter; k++) {
+    t = when((s) => L.crumbsTo(g, s) === null, t + 0.5);
+    last = L.feedFish(g, t);
+    assert.equal(last.some((e) => e.type === 'fishTip'), k === tipAfter - 1, `the tip comes after ${tipAfter} misses`);
+  }
+  assert.deepEqual([br.fed.length, br.misses, br.shooed], [2, 0, t], 'koi took nothing; the count starts again');
+  // While he's away, the greedy fish is never under the gap; he eases back afterwards.
+  for (let s = t; s < t + away; s += 0.05) assert.ok(!L.underGap(g, L.GREEDY, s), 'the greedy fish keeps away');
+  for (let s = t + ease; s < t + away - ease; s += 0.05) assert.ok(L.fishAt(g, L.GREEDY, s).z > br.y + 0.5 + 3, 'down at the far end');
+  let back = false;
+  for (let s = t + away; s < t + away + 60; s += 0.05) if (L.underGap(g, L.GREEDY, s)) back = true;
+  assert.ok(back, 'and then he’s back');
+  assert.ok(L.fishAt(g, L.GREEDY, t + away / 2).z < g.height, 'still in the river');
+});
+
+test('feeding the fish on screen: the bread rests a moment after each tap, a gold ring marks the gap, and the bread says “Now!”', () => {
+  const tap = html.slice(html.indexOf("el.fishCrumbs.addEventListener('click'"), html.indexOf('function openPresent('));
+  assert.match(tap, /el\.fishCrumbs\.disabled \|\|[^;]*\) return;/, 'a tap while it rests does nothing');
+  assert.match(tap, /el\.fishCrumbs\.disabled = true;[\s\S]*BREAD_PAUSE_MS\)/, 'it rests after each tap');
+  assert.match(tap, /if \(tip\) rabbitTip\(/, 'the Rabbit gives the tip');
+  assert.match(html, /BREAD_PAUSE_MS = (\d+)/);
+  assert.ok(Number(html.match(/BREAD_PAUSE_MS = (\d+)/)[1]) >= 1000);
+  assert.match(html, /RingGeometry\(L\.FISH\.under/, 'the ring is the size of the gap’s catch');
+  assert.match(html, /classList\.toggle\('now', ready\)/);
+  assert.match(html, /#teacups:has\(#cups-fish:not\(\[hidden\]\)\) \.card \{ zoom: \.6/, 'a smaller card');
+});
+
+test('200 Tulgey Woods: there is always a way to creep to the golden key, then out through the gate', () => {
+  for (const seed of SEEDS) for (const difficulty of DIFFS) assert.ok(sneakable(woodGame(seed, difficulty)), `${difficulty} seed ${seed}`);
 });
 
 test('the sticker book: the Cat’s sticker kept after the teapot, in story order', () => {
   assert.deepEqual(L.stickersKept(['tea'], 'wood'), ['tea', 'wood']);
   assert.deepEqual(L.stickersKept(['wood'], 'tea'), ['tea', 'wood']);
   assert.equal(L.CHAPTERS.find((c) => c.id === 'wood').sticker, '😸');
+});
+
+test('the Tulgey Wood: a different soldier turns round, at a different time, and the Jabberwock wakes somewhere new each game', () => {
+  const glancers = new Set(), wakes = [];
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = woodGame(seed, 'medium'), again = woodGame(seed, 'medium'), s = g.sneak;
+    assert.ok(Number.isInteger(s.glancer) && s.glancer >= 0 && s.glancer < s.guards.length);
+    assert.ok(Number.isInteger(s.glanceAt) && s.glanceAt >= 0 && s.glanceAt < L.SNEAK.glance.every);
+    assert.deepEqual([s.glancer, s.glanceAt, g.jabberwock.wakes], [again.sneak.glancer, again.sneak.glanceAt, again.jabberwock.wakes], 'a restart keeps them');
+    glancers.add(s.glancer);
+    const way = g.mainPath.slice(g.mainPath.findIndex((p) => p.x >= g.sneak.x1 + 1)), at = way.findIndex((p) => p.x === g.jabberwock.wakes.x && p.y === g.jabberwock.wakes.y);
+    wakes.push(at / (way.length - 1));
+  }
+  assert.equal(glancers.size, L.SNEAK.guards.length, 'each soldier gets a turn at turning round');
+  assert.ok(Math.min(...wakes) > 0.6 && Math.max(...wakes) < 0.9, `it wakes near the end (${Math.min(...wakes).toFixed(2)}–${Math.max(...wakes).toFixed(2)})`);
+  assert.ok(Math.max(...wakes) - Math.min(...wakes) > 0.05, 'and not always in the same place');
 });
 
 test('the Tulgey Wood: no shrinking or growing; the riddle, then where the Jabberwock wakes, along the way', () => {
@@ -2475,7 +2629,8 @@ test('recorded voices: every recording listed in voices/index.json is there, and
     assert.match(name, /^(narrator|rabbit|whitequeen)-[0-9a-f]{8}$/);
     assert.ok(fs.statSync(path.join(dir, `${name}.mp3`)).size > 2000, `${name}.mp3`);
   }
-  assert.ok(names.includes(L.voiceKey('rabbit', 'Follow me, Alice!')), 'a line in the game has its recording');
+  assert.ok(names.includes(L.voiceKey('rabbit', 'Oh dear! Oh dear! I shall be late!')), 'a line in the game has its recording');
+  // (Lines with Samyra's name are said in the device's voice till they're recorded again; this is the old recording.)
   assert.ok(names.includes(L.voiceKey('whitequeen', 'Ah, Alice! And you’ve brought Dinah’s kitten. Welcome to my castle! Come and sit at my table.')), 'the White Queen’s greeting');
 });
 
@@ -2511,7 +2666,7 @@ test('croquet: a true hit goes through the next soldier and earns another go; a 
 });
 
 test('croquet: only the next soldier counts, and hedgehogs bounce off his hands and feet and the lawn’s edge', () => {
-  const C = L.CROQUET, c = L.croquetGame(), b = c.balls.alice, [hx, hy] = C.hoops[1];
+  const C = L.CROQUET, c = L.croquetGame(), b = c.balls.alice, [hx, hy] = c.hoops[1];
   Object.assign(b, { x: hx, y: hy + 10 });
   L.croquetHit(c, 'alice', 0, -80);   // straight under soldier 2, but soldier 1 is next
   assert.ok(!rollOut(c).some((e) => e.type === 'hoop'));
@@ -2532,8 +2687,8 @@ test('croquet: only the next soldier counts, and hedgehogs bounce off his hands 
 test('croquet: through all three in order, and Alice wins; the Queen never gets ahead of her or wins', () => {
   let seed = 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let game = 0; game < 120; game++) {
-    const c = L.croquetGame();
+  for (let game = 0; game < 200; game++) {
+    const c = L.croquetGame(game * 7919);   // every course, nudged every which way
     let hoops = 0;
     for (let turn = 0; turn < 300 && !c.won; turn++) {
       const who = c.turn, sure = who === 'alice' ? rand() < 0.6 : c.balls.queen.next < c.balls.alice.next;
@@ -2544,7 +2699,7 @@ test('croquet: through all three in order, and Alice wins; the Queen never gets 
       assert.ok(c.balls.queen.next <= c.balls.alice.next, 'the Queen is never ahead');
     }
     assert.equal(c.won, 'alice', `game ${game}: Alice wins`);
-    assert.equal(c.balls.alice.next, L.CROQUET.hoops.length);
+    assert.equal(c.balls.alice.next, c.hoops.length);
     assert.equal(L.croquetHit(c, 'alice', 0, -50), false, 'no more hits once it’s won');
   }
 });
@@ -2566,12 +2721,75 @@ test('croquet: the swing’s power rises to full, falls back, and rises again; n
 });
 
 test('croquet: beside a soldier, the aim goes to a spot in front of him first', () => {
-  const c = L.croquetGame(), [hx, hy] = L.CROQUET.hoops[0];
+  const c = L.croquetGame(), [hx, hy] = c.hoops[0];
   Object.assign(c.balls.alice, { x: hx + 20, y: hy + 2 });
   const aim = L.croquetAim(c, 'alice', true);
   assert.ok(aim.vx < 0 && aim.vy > 0, 'back and across, to below him');
   Object.assign(c.balls.alice, { x: hx + 20, y: hy - 2 });
   assert.ok(L.croquetAim(c, 'alice', true).vy < 0, 'or above, from above');
+});
+
+test('croquet: each game its own course, nudged a little; the same seed, the same course; all on the lawn', () => {
+  const C = L.CROQUET, seen = new Set();
+  assert.deepEqual(L.croquetGame().hoops, C.courses[0], 'no seed: the first course as drawn');
+  for (let seed = 1; seed <= 300; seed++) {
+    const { hoops } = L.croquetGame(seed);
+    assert.deepEqual(L.croquetGame(seed).hoops, hoops, 'a restart keeps it');
+    const course = C.courses.findIndex((k) => k.every(([x, y], i) => Math.abs(hoops[i][0] - x) <= C.nudge[0] && Math.abs(hoops[i][1] - y) <= C.nudge[1]));
+    assert.ok(course >= 0, `seed ${seed}: a nudged course`);
+    seen.add(course);
+    for (const [x, y] of hoops) assert.ok(x - C.gap / 2 - C.post > C.ball && x + C.gap / 2 + C.post < C.w - C.ball && y > 20 && y < C.start.alice[1] - 10);
+    for (let i = 1; i < hoops.length; i++) assert.ok(hoops[i][1] < hoops[i - 1][1], 'each soldier further up the lawn');
+  }
+  assert.equal(seen.size, C.courses.length, 'every course comes up');
+  assert.notDeepEqual(L.croquetGame(1).hoops, L.croquetGame(2).hoops);
+});
+
+// The mud slide, from the Tea Party's gate into the Tulgey Wood.
+function ride(steer) {   // the whole ride at 60 frames a second, steered by steer(ride) → -1, 0 or 1
+  const s = L.slideGame(), events = [];
+  let most = 0, frames = 0;
+  while (!s.done && frames++ < 60 * 60) {
+    events.push(...L.slideStep(s, steer(s), 1 / 60));
+    most = Math.max(most, Math.abs(s.lean));
+  }
+  return { s, events, most, secs: frames / 60 };
+}
+const toNextFly = (s) => {
+  const next = L.SLIDE.flies.find(([at]) => at > s.p), want = next ? next[1] : 0;
+  return Math.abs(want - s.lean) < 0.08 ? 0 : Math.sign(want - s.lean);
+};
+
+test('mud slide: the bends twist both ways, straight at the top and bottom; it always ends, on time, with nothing held', () => {
+  assert.equal(L.slideBend(0), 0, 'straight at the top');
+  assert.equal(L.slideBend(1), 0, 'and at the bottom');
+  for (const [at, way] of L.SLIDE.bends) assert.equal(L.slideBend(at), way, 'a full bend at its middle');
+  assert.ok(L.SLIDE.bends.some(([, w]) => w > 0) && L.SLIDE.bends.some(([, w]) => w < 0), 'left and right');
+  const { s, events, secs } = ride(() => 0);
+  assert.ok(s.done && s.p === 1);
+  assert.ok(Math.abs(secs - L.SLIDE.ms / 1000) < 0.1, `takes ${L.SLIDE.ms} ms`);
+  assert.deepEqual(events.filter((e) => e.type === 'done'), [{ type: 'done', caught: s.caught.length }], 'ends just once');
+  assert.equal(events.filter((e) => e.type === 'whee').length, L.SLIDE.bends.length, 'a Wheee! at each bend, once');
+  assert.deepEqual(L.slideStep(s, 1, 1), [], 'and nothing more once over');
+});
+
+test('mud slide: bends fling her outwards, she settles back to the middle, and she never leaves the chute', () => {
+  for (const hold of [-1, 0, 1]) assert.ok(ride(() => hold).most <= 1, `holding ${hold}: within the walls`);
+  assert.equal(ride(() => 1).s.lean, 1, 'held right all the way: up the right wall');
+  const s = L.slideGame();
+  while (s.p < L.SLIDE.bends[0][0]) L.slideStep(s, 0, 1 / 60);
+  assert.ok(s.lean * L.SLIDE.bends[0][1] < -0.2, 'a bend pushes her to its outside');
+  const [last] = L.SLIDE.bends.at(-1);
+  while (s.p < last + L.SLIDE.span + 0.1) L.slideStep(s, 0, 1 / 60);
+  assert.ok(Math.abs(s.lean) < 0.25, 'and past the last bend she drifts back towards the middle');
+});
+
+test('mud slide: fireflies need steering: leaning to each catches all of them, sitting still catches none', () => {
+  const steered = ride(toNextFly);
+  assert.deepEqual(steered.s.caught, L.SLIDE.flies.map((_, i) => i), 'all caught, in order');
+  assert.equal(steered.events.filter((e) => e.type === 'fly').length, L.SLIDE.flies.length, 'each once');
+  assert.deepEqual(ride(() => 0).s.caught, [], 'none without leaning');
+  assert.deepEqual(ride(() => 1).s.caught, [], 'nor by just holding one way');
 });
 
 // Chapter 2's extras for younger children: the singing flowers, pouring the tea, and the sticker book.
@@ -2622,4 +2840,172 @@ test('the sticker book: every chapter has a sticker; kept ones are known chapter
   assert.deepEqual(L.stickersKept([], 'tea'), ['tea']);
   assert.deepEqual(L.stickersKept(['board', 'nonsense', 'tea'], 'tea'), ['tea', 'board']);
   assert.deepEqual(L.stickersKept(['tea'], 'wood'), ['tea', 'wood']);
+});
+
+// ---------- Voices: one speaker at a time, with a clear pause between them (playtest fixes) ----------
+// The scene code lives in the page's other script, which Node can't run, so these read it as text.
+const page = html.slice(html.indexOf('</script>', startAt));
+const fn = (name) => {
+  const at = page.indexOf(`function ${name}(`);
+  assert.ok(at >= 0, `${name} is in the page`);
+  return page.slice(at, page.indexOf('\n  }\n', at));
+};
+
+test('voices: at least half a second between one speaker’s line and the next, timed from the end of the voice', () => {
+  const gap = Number((page.match(/const SPEAKER_GAP = (\d+)/) || [])[1]);
+  assert.ok(gap >= 500, `SPEAKER_GAP is ${gap} ms`);
+  assert.match(fn('lineUp'), /voiceEndedAt/, 'the scenes wait SPEAKER_GAP after the voice itself ends');
+  assert.match(fn('afterSaid'), /voiceEndedAt < SPEAKER_GAP/, 'afterSaid waits SPEAKER_GAP after the voice too');
+  assert.match(fn('afterSaid'), /LINE_HOLD_MAX/, 'and never waits for ever');
+  assert.match(fn('playClip'), /voiceEndedAt = performance\.now\(\)/, 'a recording that ends says when');
+  assert.match(fn('voice'), /onend = \(\) => \{ line\.done = true; voiceEndedAt/, 'so does the device’s voice');
+});
+
+test('voices: Alice’s scream down the rabbit hole waits till the storyteller has said the sticker line', () => {
+  const fall = page.slice(page.indexOf("case 'fall': {"), page.indexOf("case 'grow':"));
+  assert.match(fall, /narrate\('A stopwatch sticker for your book!'\)/);
+  assert.match(fall, /afterSaid\(\d+, \(\) => \{ if \(game === from\) startFall\(\); \}\)/);
+});
+
+test('voices: the White Rabbit’s welcome in the Tea Party waits for each line, like the other scenes', () => {
+  for (const scene of ['playIntro', 'playWoodIntro', 'playFeast', 'playTea', 'playWelcome']) {
+    assert.match(fn(scene), /busy = lineUp\(now\)/, `${scene} holds its clock while a line is still up or being said`);
+  }
+});
+
+test('voices: once the bridge is mended, the fish’s thanks waits for the Rabbit to finish (and he for the storyteller)', () => {
+  const mended = page.slice(page.indexOf("el.fishCrumbs.addEventListener('click'"), page.indexOf('function openPresent('));
+  const rabbit = mended.indexOf("rabbitTip('Well done"), fish = mended.indexOf('bubble the fish');
+  assert.ok(rabbit > 0 && fish > rabbit);
+  assert.match(mended.slice(0, rabbit), /afterSaid\(\d+, \(\) => \{[^]*$/, 'the Rabbit after the storyteller');
+  assert.match(mended.slice(rabbit, fish), /afterSaid\(\d+, \(\) => \{ if \(game === from\) \{ caption\(/, 'the fish after the Rabbit');
+});
+
+test('voices: croquet’s card (and the storyteller with it) waits for the Queen to finish asking', () => {
+  assert.match(fn('startCroquet'), /afterSaid\(\d+, \(\) => \{ if \(tea\) openCroquet\(\); \}\)/);
+  assert.match(fn('openCroquet'), /caption\('The balls were live hedgehogs[^']*', \d+, true\)/);
+});
+
+test('voices: the mud slide’s storyteller finishes before Alice lands in the Tulgey Wood (landing hushes every voice)', () => {
+  assert.match(fn('newGame'), /hush\(\)/);
+  assert.match(fn('drawFall'), /const telling = talking\(\)[^\n]*\n\s*if \(done && el\.menu\.hidden && !telling\) land\(\);/);
+});
+
+test('voices: the Cat’s party line isn’t cut off by the portal’s card either (every card between chapters waits)', () => {
+  assert.match(fn('catParty'), /speak\('grin', 'A party, for finding me!/);
+  assert.doesNotMatch(fn('drawFall'), /const telling = fall\.slide/, 'not only the mud slide');
+});
+
+test('voices: with the golden key, croquet waits till the Hatter has finished saying “Quite right!”', () => {
+  assert.match(fn('playTea'), /now - tea\.keyAt >= TEA_STAND_MS && !lineUp\(now\)\) startCroquet\(\)/);
+});
+
+test('voices: after the unbirthday present, “Now for the garden gate!” waits for the sticker line', () => {
+  const present = page.slice(page.indexOf("el.presentBox.addEventListener('click'"), page.indexOf('function skipTea('));
+  assert.match(present, /afterSaid\(\d+, \(\) => \{ closeCups\(\); standUp\(\); \}\)/);
+});
+
+test('voices: a chess piece waits till the last voice has finished (and SPEAKER_GAP) before having its say', () => {
+  const piece = page.slice(page.indexOf("case 'pieceTalk':"), page.indexOf("case 'pieceBump':"));
+  assert.match(piece, /talking\(\) \|\| at - voiceEndedAt < SPEAKER_GAP\) && at - voiceBegunAt < LINE_HOLD_MAX/);
+  assert.ok(Number(page.match(/LINE_HOLD_MAX = (\d+)/)[1]) >= 13000, 'longer than the longest line (a chess piece’s, 12.5 s), so his bubble stays up while he speaks');
+  assert.match(piece, /if \(pathBusy\(\) \|\| voiced\) \{ setTimeout\(talk, \d+\); return; \}/);
+});
+
+test('voices: LINE_HOLD_MAX lets go of one stuck line, not of a run of lines said one after another', () => {
+  assert.match(fn('voice'), /voiceBegunAt = performance\.now\(\)/);
+  assert.match(fn('lineUp'), /if \(!lineHeldSince \|\| lineHeldSince < voiceBegunAt\) lineHeldSince = now;/);
+});
+
+test('iPad: the bar’s buttons (restart, sound, music, menu) are at least 44 px, big enough for a finger', () => {
+  const css = html.slice(0, html.indexOf('</style>')), rule = css.slice(css.indexOf('.icon-btn {'), css.indexOf('}', css.indexOf('.icon-btn {')));
+  assert.ok(Number(rule.match(/width: (\d+)px/)[1]) >= 44 && Number(rule.match(/height: (\d+)px/)[1]) >= 44, rule);
+});
+
+test('voices: after croquet, the Hatter’s present waits till the Queen has finished “You win!”', () => {
+  assert.match(fn('rollCroquet'), /game\.wonAt !== null && now - game\.wonAt > \d+ && !lineUp\(now\)\) \{[^]*?openPresent\(\);/);
+});
+
+// Riddles: Easy keeps the simple ones (three answers); Medium and Hard ask real riddles with four.
+const riddlePools = (name) => {
+  const from = page.indexOf(`const ${name} = {`), to = page.indexOf('\n  };', from);
+  return new Function(`return ${page.slice(page.indexOf('{', from), to)}\n};`)();
+};
+
+test('riddles: Medium and Hard have their own pool for every friend, four answers each, the right one spread about', () => {
+  const easy = riddlePools('RIDDLES'), hard = riddlePools('HARD_RIDDLES');
+  assert.deepEqual(Object.keys(hard).sort(), Object.keys(easy).sort(), 'a harder pool for every easy one');
+  for (const [set, pool] of Object.entries(hard)) {
+    assert.ok(pool.length >= 6, `${set}: enough to not repeat`);
+    const rights = new Set();
+    for (const r of pool) {
+      assert.equal(r.answers.length, 4, `${set}: “${r.q}” has four answers`);
+      assert.ok(Number.isInteger(r.right) && r.right >= 0 && r.right < 4);
+      assert.equal(new Set(r.answers.map(([, label]) => label)).size, 4, 'four different answers');
+      assert.ok(r.q.split(/\s+/).length <= 22, `${set}: short enough to read aloud`);
+      rights.add(r.right);
+    }
+    assert.ok(rights.size >= 3, `${set}: the right answer isn’t always in the same place`);
+  }
+  for (const pool of Object.values(easy)) for (const r of pool) assert.equal(r.answers.length, 3, 'Easy: three answers, as before');
+  assert.match(fn('openRiddle'), /\(game\.difficulty === 'easy' \? RIDDLES : HARD_RIDDLES\)\[set\]/, 'the pool picked by level');
+});
+
+test('the lullaby: the music box has four bells; the singing flowers still sing on three', () => {
+  assert.match(page, /const BELL_NOTES = \[72, 76, 79, 81\]/);
+  const open = fn('openLullaby');
+  assert.match(open, /const bells = flowers \? FLOWER_FACES\.length : BELL_NOTES\.length/);
+  assert.match(open, /Math\.floor\(Math\.random\(\) \* bells\)/, 'the tune uses every bell there is');
+  assert.match(html, /#cups-bells \.bell:nth-child\(4\)/, 'the fourth bell has its own colour');
+});
+
+test('the Looking-Glass: the next squares wait till nobody is talking, and a pause more; a piece stops after its sentence when Alice steps on', () => {
+  assert.match(page, /const PATH_PAUSE = \d{3,4};/);
+  assert.match(page, /case 'pathShown': \{[^]*?talking\(\) \|\| at - voiceEndedAt < PATH_PAUSE[^]*?showPath\(ev/);
+  assert.match(fn('tryMove'), /if \(pieceLine\) pieceLine\.stop = true;/);
+  assert.match(fn('pieceSays'), /mine\.stop/);
+  assert.match(page, /pieceSays\(ev\.piece, ev\.text\)/);
+});
+
+test('soldier sneak stuck help: caught twice, the Rabbit’s tip as the padlock breaks; from the third catch, the next bush on the way glows', () => {
+  const g = woodGame(41), s = g.sneak, X = s.x0 - 1;
+  const freed = (caught) => {
+    Object.assign(s, { caught, chained: 1 });
+    return L.tick(g).find((e) => e.type === 'unchained');
+  };
+  assert.equal(freed(1).hint, null, 'caught once: no help yet');
+  assert.equal(freed(L.SNEAK.tipAfter).hint, 'tip');
+  assert.equal(freed(L.SNEAK.glowAfter).hint, 'glow');
+  assert.equal(freed(L.SNEAK.glowAfter + 2).hint, 'glow');
+  s.bushes = [[2, 3], [5, 2], [5, 9], [5, 3], [9, 6], [9, 10]].map(([c, y]) => ({ x: X + c, y, searched: false }));
+  s.keyAt = { x: X + 9, y: 10 };
+  Object.assign(s, { caught: 1, chained: 0, done: false });
+  g.alice = { x: X + 2, y: 3 };
+  assert.equal(L.sneakHint(g), null, 'not before the third catch');
+  s.caught = L.SNEAK.glowAfter;
+  assert.deepEqual(L.sneakHint(g), s.bushes[3], 'the nearest bush in the next column');
+  g.alice = { x: X + 5, y: 4 };
+  assert.deepEqual(L.sneakHint(g), s.keyAt, 'then the key’s bush, though another is nearer');
+  g.alice = { x: X + 14, y: 4 };
+  assert.deepEqual(L.sneakHint(g), s.keyAt, 'gone too far: back to it');
+  s.chained = 5;
+  assert.equal(L.sneakHint(g), null, 'not while she’s chained up');
+  s.chained = 0;
+  s.key = true;
+  g.alice = { x: X + 5, y: 4 };
+  assert.deepEqual(L.sneakHint(g), s.bushes[4], 'with the key: the nearest one on towards the gate');
+  g.alice = { x: X + 10, y: 6 };
+  assert.equal(L.sneakHint(g), null, 'past the last bush: nothing to glow');
+  Object.assign(s, { caught: 0, key: false });
+  s.bushes.slice(0, L.SNEAK.searchHelp - 1).forEach((b) => { b.searched = true; });
+  assert.equal(L.sneakHint(g), null, 'never caught: not till she’s looked in a few bushes');
+  s.bushes[4].searched = true;
+  assert.deepEqual(L.sneakHint(g), s.keyAt, 'then the way to the key glows');
+  s.done = true;
+  assert.equal(L.sneakHint(g), null);
+});
+
+test('soldier sneak stuck help in the page: the Rabbit’s tip (recordable), and a gold ring round the bush to hide in', () => {
+  assert.match(page, /ev\.hint === 'tip'[^]*?rabbitTip\('Psst, Samyra! Wait inside a green bush[^']*', spot, 6000\)/);
+  assert.match(page, /const hint = L\.sneakHint\(game\);[^]*?sk\.hintRing\.visible = !!hint/);
 });
