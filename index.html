@@ -230,6 +230,9 @@
     background: var(--slot); color: var(--ink); font: 700 1rem var(--font-story);
   }
   .levels button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .levels.leads { grid-template-columns: repeat(2, 1fr); }
+  .leads button { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.1rem; }
+  .leads img { height: 72px; }
   .note { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
   .stickers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .stickers span {
@@ -463,6 +466,12 @@
     <div class="cast" aria-hidden="true">🎩👑😸🐰🐕</div>
     <p class="tagline">Follow the White Rabbit down the rabbit hole, all the way to the Mad Hatter’s tea party!</p>
     <div id="chapters" class="chapters" role="group" aria-label="Chapters"></div>
+    <div class="level-pick"><h3>👧 Who leads the way?</h3>
+      <div id="leads" class="levels leads" role="group" aria-label="Who leads the way">
+        <button type="button" data-lead="samyra"><img alt="">Samyra</button>
+        <button type="button" data-lead="arya"><img alt="">Arya</button>
+      </div>
+      <p id="lead-note" class="note" aria-live="polite"></p></div>
     <div class="level-pick"><h3>🧭 Level</h3>
       <div id="levels" class="levels" role="group" aria-label="Level">
         <button type="button" data-level="easy">🌱 Easy</button>
@@ -619,6 +628,11 @@ const MazeLogic = (() => {
   // How a voice is given those words: Samyra is said suh-MY-ruh, but spelled her own way a device's voice says “Sameera”.
   // (Only what's said: the captions, bubbles and recordings' names keep her own spelling.)
   const saidAs = (words) => words.replace(/\bSamyra\b/g, 'Suh-Myra');
+  // Who leads the story: Samyra (her little sister Arianna follows her, and big sister Arya stays reading in the garden)
+  // or Arya (both her little sisters follow her). Every line is written for Samyra; told() gives it for whoever leads: her
+  // name in Samyra's place, and of any [one|other], the first when Samyra leads and the second (just as it's written) when Arya does.
+  const LEADS = { samyra: { name: 'Samyra' }, arya: { name: 'Arya' } };
+  const told = (text, lead) => String(text).replace(/\[([^|\]]*)\|([^\]]*)\]|Samyra/g, (all, hers, aryas) => (hers === undefined ? LEADS[lead].name : lead === 'arya' ? aryas : hers));
   function voiceKey(who, text) {
     let h = 0x811c9dc5;   // (FNV-1a, 32 bits)
     for (const ch of spokenWords(text)) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
@@ -1126,6 +1140,7 @@ const MazeLogic = (() => {
   const GARDEN = { lawn: 9, maze: { easy: [15, 17], medium: [17, 17], hard: [19, 19] }, house: { x: 1, y: 1, w: 4, h: 3 } };
   const PROP_SAYS = {
     sister: '“Not now, Samyra, I’m reading,” says Arya, turning a page.',
+    picnic: 'The picnic blanket, with Arya’s book left open on it. Not one picture in it!',   // (Arya leads: nobody's left reading)
     dinah: 'Dinah opens one eye, purrs, and goes back to sleep. Prrr…',
     hatter: '“Your hair wants cutting,” says the Mad Hatter.',
     marchhare: '“Have some more tea,” says the March Hare, very earnestly.',
@@ -1135,7 +1150,7 @@ const MazeLogic = (() => {
     umbrellabird: 'An umbrella-bird pops its umbrella open, then shut again. Plip!',
     hornduck: 'A horn-duck honks its brass bill at Samyra. HONK!',
   };
-  function gardenLayout(difficulty, rng) {
+  function gardenLayout(difficulty, rng, lead) {
     const [mw, height] = GARDEN.maze[difficulty], ox = GARDEN.lawn + 1, width = ox + mw;
     const maze = generateMaze(mw, height, rng), grid = new Uint8Array(width * height).fill(1);
     for (let y = 0; y < height; y++) for (let x = 0; x < mw; x++) grid[y * width + ox + x] = maze.grid[y * mw + x];
@@ -1145,7 +1160,7 @@ const MazeLogic = (() => {
     const way = 2 * Math.floor((height - 1) / 4) + 1;   // the row of the way in: odd, so it meets a path in the maze
     grid[way * width + ox] = 0;
     const start = { x: 2, y: way }, exit = { x: width - 2, y: height - 2 }, area = { grid, width, height };
-    const props = [{ kind: 'sister', x: 3, y: way - 1 }, { kind: 'dinah', x: 1, y: way }];   // beside Alice, not in front of her
+    const props = [{ kind: lead === 'arya' ? 'picnic' : 'sister', x: 3, y: way - 1 }, { kind: 'dinah', x: 1, y: way }];   // beside Alice, not in front of her
     const flowers = [[6, 1], [7, 1], [8, 1], [9, 1], [8, 2], [2, way + 3], [3, way + 4], [6, way + 3], [5, way + 4], [8, way + 5], [9, way + 4]]
       .filter(([, y]) => y < height - 1).map(([x, y]) => ({ x, y }));
     return {
@@ -1303,7 +1318,7 @@ const MazeLogic = (() => {
   // just past him. There are no tools there: each friend asks Alice a riddle instead, and nobody can hurt her.
   // chase: Follow the White Rabbit, where she follows the White Rabbit to his hole under the old oak (no creatures, no tools).
   // wood: the Tulgey Wood, where she looks for the Cheshire Cat (see WOOD).
-  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false } = {}) {
+  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false, lead = 'samyra' } = {}) {
     if (wood) return createWood(seed, difficulty, fog);
     if (board) return createBoard(seed, difficulty);
     if (castle) return createCastle(seed, difficulty);
@@ -1312,7 +1327,7 @@ const MazeLogic = (() => {
       : story ? { ...DIFFICULTY[difficulty], hearts: null, pool: TEA.friends, always: TEA.always, creatures: TEA.riddlers }
         : DIFFICULTY[difficulty];
     const rng = makeRng(seed);
-    const garden = chase ? gardenLayout(difficulty, rng) : null;
+    const garden = chase ? gardenLayout(difficulty, rng, lead) : null;
     const teaX = TEA.landing + 4 + TEA.size[difficulty][0];   // where the tea party's lawn begins
     const [width, height] = garden ? [garden.width, garden.height] : story ? [teaX + TEA.lawn + 2, TEA.size[difficulty][1]] : [cfg.width, cfg.height];
     const middle = ((height - 1) / 2) | 1, room = story ? { x0: teaX, y0: 1, x1: teaX + TEA.lawn - 1, y1: height - 2 } : null;
@@ -2792,7 +2807,7 @@ const MazeLogic = (() => {
   return {
     isChristmas,
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
-    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval, saidAs,
+    LEADS, told, LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval, saidAs,
     turn, opposite, followCorridor, castRay, followCamera,
   };
 })();
@@ -3058,7 +3073,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const CHAPTERS_KEY = 'alice-in-mazeland:chapters';   // the story's chapters reached on this device
   const STICKERS_KEY = 'alice-in-mazeland:stickers';   // the chapters' stickers given on this device
   const DEBUG_STEPS = ['wood', 'board', 'castle', 'candy'];   // ?debug&step=…: straight there
-  const HEROINE = 'Samyra';   // the story's heroine, always (in the code she's still `alice`): her name flies on Chapter 1's balloon banner
+  // Who leads this maze (in the code she's still `alice`, whoever she is): the menu's choice, taken up as each maze starts.
+  let lead = 'samyra';
+  const told = (text) => L.told(text, lead);   // a line, as it is with her leading (once only: just before it's shown or said)
+  const LEAD_NOTES = { samyra: 'Samyra leads the way, and Arianna follows her.', arya: 'Arya leads the way, and Samyra and Arianna follow her.' };
   const DIFF_NOTES = {   // under the menu's level buttons
     easy: 'Small mazes, just right to begin.',
     medium: 'Bigger mazes, and more toppings for the cake.',
@@ -3085,7 +3103,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   };
 
   const el = {
-    hud: $('#hud'), hearts: $('#hearts'), inventory: $('#inventory'), message: $('#message'), chapters: $('#chapters'), levels: $('#levels'), levelNote: $('#level-note'),
+    hud: $('#hud'), hearts: $('#hearts'), inventory: $('#inventory'), message: $('#message'), chapters: $('#chapters'), levels: $('#levels'), levelNote: $('#level-note'), leads: $('#leads'), leadNote: $('#lead-note'),
     stage: $('#stage'), board: $('#board'), world: $('#world'), toast: $('#toast'), caption: $('#caption'),
     btnView: $('#btn-view'), btnCamera: $('#btn-camera'), btnFog: $('#btn-fog'), btnSound: $('#btn-sound'), btnMusic: $('#btn-music'),
     btnRestart: $('#btn-restart'), btnMenu: $('#btn-menu'),
@@ -3173,7 +3191,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // ---------- Settings ----------
   function loadSettings() {
-    const defaults = { view: '3d', camera: 'follow', difficulty: 'easy', hedges: 'waist', fog: true, fogClear: 2, sound: true, music: true };
+    const defaults = { view: '3d', camera: 'follow', difficulty: 'easy', hedges: 'waist', fog: true, fogClear: 2, sound: true, music: true, lead: 'samyra' };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { /* unreadable: start afresh */ }
     const loaded = { ...defaults, ...saved };
@@ -3181,6 +3199,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     // camera behind Alice, and the usual fog and hedges.
     for (const k of ['view', 'camera', 'hedges', 'fog', 'fogClear']) loaded[k] = defaults[k];
     if (!L.DIFFICULTY[loaded.difficulty]) loaded.difficulty = defaults.difficulty;
+    if (!Object.hasOwn(L.LEADS, loaded.lead)) loaded.lead = defaults.lead;
     loaded.map = 'story';
     return { ...loaded, destination: destinationOf(loaded.map) };
   }
@@ -3287,6 +3306,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     for (const b of el.levels.children) b.setAttribute('aria-pressed', String(b.dataset.level === settings.difficulty));
     el.levelNote.textContent = DIFF_NOTES[settings.difficulty];
     const canResume = game && game.status === 'playing';
+    for (const b of el.leads.children) {
+      b.setAttribute('aria-pressed', String(b.dataset.lead === settings.lead));
+      b.querySelector('img').src = aliceSprite('down', 0, 110, b.dataset.lead).toDataURL();
+    }
+    el.leadNote.textContent = LEAD_NOTES[settings.lead] + (canResume && lead !== settings.lead ? ' (From the next maze.)' : '');
     el.btnResume.hidden = !canResume;
     el.btnStart.textContent = canResume ? 'Start a new maze' : 'Start adventure';
     el.btnStart.className = canResume ? 'secondary' : 'primary';
@@ -3295,7 +3319,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // ---------- Game flow ----------
   // A fresh maze. The Story starts at Follow the White Rabbit, unless `step` names its next part; a restart (same seed) stays put.
-  function newGame(seed, step = seed !== undefined && storyStep ? storyStep : 'bunny') {
+  function newGame(seed, step = seed !== undefined && storyStep ? storyStep : 'bunny', who = settings.lead) {
     const story = settings.map === 'story', again = seed !== undefined && !!game && game.seed === seed && game.wood;   // the wood again: no opening
     const castle = step === 'castle';   // the hedge maze, which is the Looking-Glass's last part
     if (castle) step = 'board';
@@ -3304,10 +3328,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const theme = destinationOf(settings.map, step);
     if (theme !== settings.destination) { settings.destination = theme; document.body.dataset.theme = theme; }
     dressForSeason();
-    game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle, candy: storyStep === 'candy' });
+    lead = who;
+    game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle, candy: storyStep === 'candy', lead });
     stopFall();
     aliceDraw = { ...game.alice };
-    arianna = null;
+    followers = [];
     feeling.until = 0;
     rabbitDraw = game.rabbit && { x: game.rabbit.x, y: game.chase ? game.garden.y1 + 1.4 : game.rabbit.y, stride: 0, walk: 0, at: performance.now(), waitingSince: 0 };   // he hops in from the bottom of the lawn (in the Tea Party, he's there already)
     jabberDraw = game.wood && { x: game.jabberwock.x, y: game.jabberwock.y, stride: 0, walk: 0 };
@@ -3375,7 +3400,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     resize();   // after the HUD has its tool slots, which on a phone take a row of their own
     const where = settings.destination === 'home' ? 'home 🏡' : 'to Wonderland ✨';
     if (game.chase) {
-      say('One sunny afternoon, Samyra is in the garden at home with her sisters, Arya and Arianna… (tap, Space or Enter to skip)');
+      say('One sunny afternoon, [Samyra is in the garden at home with her sisters, Arya and Arianna|Arya is in the garden at home with her sisters, Samyra and Arianna]… (tap, Space or Enter to skip)');
       intro = { at: performance.now(), done: new Set() };
       setFacing(is3d() ? 'up' : 'down', false);   // in 3D, looking at the house and her sister first
       return;
@@ -3428,8 +3453,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const INTRO_RABBIT = [10100, 11300];   // when he hops in from the bottom of the lawn, and when he's at his spot
   const INTRO_FOLLOW = 16900;   // when he says "Follow me": Alice can move a moment after that, never before
   const INTRO = [
-    [0, () => caption('One sunny afternoon, Samyra sat in the garden with her little sister, Arianna. Their big sister, Arya, was reading a book…', 7100, true)],
-    [7300, () => speak('sister', 'What is the use of a book without pictures?', 2600)],
+    [0, () => caption('One sunny afternoon, [Samyra sat in the garden with her little sister, Arianna. Their big sister, Arya, was reading a book|Arya sat in the garden, reading a book to her little sisters, Samyra and Arianna]…', 7100, true)],
+    [7300, () => speak(lead === 'arya' ? 'samyra' : 'sister', 'What is the use of a book without pictures?', 2600)],
     [10100, () => { caption('Suddenly, a White Rabbit with pink eyes ran close by her!', 5000, true); if (is3d()) setFacing('right', true); }],
     [15200, () => speak('rabbit', 'Oh dear! Oh dear! I shall be late!', 2600)],
     [INTRO_FOLLOW, () => speak('rabbit', 'Follow me, Samyra!', 2400)],
@@ -3474,7 +3499,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const from = game, left = Math.max(0, (bubbles.get('rabbit')?.until ?? 0) - performance.now());
     afterSaid(left + SPEAKER_GAP, () => {   // once his bubble has gone and he's done saying it: Arianna won't be left behind
       if (game !== from) return;
-      speak('arianna', 'Wait for me, Samyra Didi!', 2000, true);
+      speak('arianna', '[Wait for me, Samyra Didi!|Wait for us, Arya Didi!]', 2000, true);
       afterSaid(2000 + SPEAKER_GAP, () => { if (game === from) caption('Follow the White Rabbit through the maze, all the way to his rabbit hole!', 5000, true); });
     });
     setFacing('right', is3d());
@@ -3510,7 +3535,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const CANDY_GOAL = 'Follow Kitty along the sugar path, all the way to Santa’s sleigh! 🛷';
   const CANDY_TALK = [
     [0, () => caption('🍭 The Land of Sweets', 1800, true)],
-    [2000, () => caption('When the spinning stopped, Samyra, Arianna and Kitty were in a land made all of sweets!', 5800, true)],
+    [2000, () => caption('When the spinning stopped, [Samyra|Arya, Samyra], Arianna and Kitty were in a land made all of sweets!', 5800, true)],
     [8000, () => caption('Kitty trotted off along the sugar path. Somewhere at the end of it, someone was waiting to take them home…', 6600, true)],
     [14800, () => endWoodIntro()],
   ];
@@ -3751,11 +3776,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     [FEAST.swirl, () => caption('And everything began to spin, round and round…', 2400, true)],
     [FEAST.wake, () => {
       if (!game.waking) { feast = null; startGate('candy'); return; }
-      game.props = [{ kind: 'sister', x: game.alice.x - 1, y: game.alice.y }];
+      game.props = lead === 'arya' ? [] : [{ kind: 'sister', x: game.alice.x - 1, y: game.alice.y }];
       bubbles.clear();
     }],
-    [FEAST.woken, () => { caption('…and Samyra woke up at home, on the picnic blanket, with the kitten purring in her lap.', 4600, true); say('Samyra is home, with Arya, Arianna and the kitten.'); }],
-    [FEAST.sister, () => speak('sister', 'Wake up, Samyra dear! What a long sleep you’ve had!', 4000, true)],
+    [FEAST.woken, () => { caption('…and Samyra woke up at home, on the picnic blanket, with the kitten purring in her lap.', 4600, true); say('[Samyra is home, with Arya|Arya is home, with Samyra], Arianna and the kitten.'); }],
+    [FEAST.sister, () => speak(lead === 'arya' ? 'samyra' : 'sister', '[Wake up, Samyra dear!|Wake up, Arya Didi!] What a long sleep you’ve had!', 4000, true)],
     [FEAST.dream, () => { speak('alice', 'Oh, I’ve had such a curious dream!', 3800, true); sfx('win'); confetti(); }],
     [FEAST.end, () => { finish('won'); }],
   ];
@@ -3780,7 +3805,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // blanket. It plays in the castle's yard, whose scene has home in it; the steps and the time are the candy walk's.
   function wakeUp() {
     const { steps, seed } = game, began = startedAt, now = performance.now();
-    newGame(seed, 'castle');
+    newGame(seed, 'castle', lead);   // (the same girl wakes up, whatever the menu says now)
     game.waking = game.castle.arrived = true;
     game.steps = steps;
     startedAt = began;
@@ -3889,7 +3914,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function openCups(title, text) {
     releaseAll();
     el.cupsTitle.textContent = title;
-    el.cupsText.textContent = text;
+    el.cupsText.textContent = told(text);
     el.cupsCake.hidden = el.cupsRoses.hidden = el.cupsClose.hidden = el.cupsBells.hidden = el.cupsReplay.hidden = el.cupsCroquet.hidden = el.cupsPour.hidden = el.cupsPresent.hidden = el.cupsFish.hidden = el.cupsSweets.hidden = true;
     el.cups.hidden = false;
     if (tea) tea.waiting = true;
@@ -3977,7 +4002,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     lullaby = null;
     for (const b of el.cupsBells.children) b.disabled = true;
     el.cupsReplay.hidden = el.cupsClose.hidden = true;
-    el.cupsText.textContent = tune.flowers ? 'Beautiful singing, Samyra!' : 'Lovely! The guard’s eyes grow heavy…';
+    el.cupsText.textContent = tune.flowers ? told('Beautiful singing, Samyra!') : 'Lovely! The guard’s eyes grow heavy…';
     if (tune.flowers) voice(el.cupsText.textContent);
     const events = tune.flowers ? L.sing(game) : L.lull(game, true);
     setTimeout(() => { closeCups(); handle(events); }, 1300);
@@ -4002,7 +4027,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         b.disabled = true;
         sfx('pickup');
         for (const ev of events) {
-          if (ev.type === 'bushRed') { sfx('clear'); el.cupsText.textContent = ev.text; el.cupsClose.hidden = true; renderHud(); setTimeout(closeCups, 1400); }
+          if (ev.type === 'bushRed') { sfx('clear'); el.cupsText.textContent = told(ev.text); el.cupsClose.hidden = true; renderHud(); setTimeout(closeCups, 1400); }
           if (ev.type === 'allRoses') { say(ev.text); banner('⭐ Every rose is red!'); confetti(); renderHud(); }
         }
         const next = [...el.cupsRoses.querySelectorAll('.rose:not(:disabled)')][0];
@@ -4021,7 +4046,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.riddleTitle.textContent = 'The Caterpillar';
     el.riddleQ.textContent = '“Who… are… YOU?”';
     el.riddleText.textContent = 'Tap who you are.';
-    const who = [['alice', 'Samyra'], ['rabbit', 'The White Rabbit'], ['queen', 'The Queen of Hearts']].sort(() => Math.random() - 0.5);
+    const who = [['alice', told('Samyra')], ['rabbit', 'The White Rabbit'], ['queen', 'The Queen of Hearts']].sort(() => Math.random() - 0.5);
     el.riddleAnswers.replaceChildren(...who.map(([kind, label]) => {
       const b = document.createElement('button');
       b.append(portrait(kind), label);
@@ -4038,7 +4063,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         }
         for (const x of el.riddleAnswers.children) x.disabled = true;
         b.classList.add('right');
-        el.riddleText.textContent = '“Hmm… Samyra. Have a bite of my mushroom!”';
+        el.riddleText.textContent = told('“Hmm… Samyra. Have a bite of my mushroom!”');
         sfx('clear');
         setTimeout(() => {
           el.riddle.hidden = true;
@@ -4095,7 +4120,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const order = game.cake.order, asked = order.map((k) => TOPPINGS[k][1]).join(', then ');
     openCups('Decorate the cake', `“${asked[0].toUpperCase()}${asked.slice(1)}!” says the Hatter.`);
     voice(`${asked}!`, 'hatter');
-    const reply = (text) => { el.cupsText.textContent = text; hush(); voice(text, 'hatter'); };   // read out, the latest only
+    const reply = (text) => { el.cupsText.textContent = told(text); hush(); voice(text, 'hatter'); };   // read out, the latest only
     const chips = order.map((k) => Object.assign(document.createElement('span'), { textContent: TOPPINGS[k][0] }));
     const mark = () => chips.forEach((c, i) => {
       c.classList.toggle('done', i < game.cake.placed);
@@ -4144,7 +4169,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     voice(c.done ? 'And this row? Which sweet comes next?' : 'Which sweet comes next?', 'gingerboy');
     const gap = Object.assign(document.createElement('span'), { className: 'gap', textContent: '?' });
     el.sweetRow.replaceChildren(...row.map((k) => Object.assign(document.createElement('span'), { textContent: SWEETS[k][0] })), gap);
-    const reply = (text) => { el.cupsText.textContent = text; hush(); voice(text, 'gingerboy'); };
+    const reply = (text) => { el.cupsText.textContent = told(text); hush(); voice(text, 'gingerboy'); };
     el.sweetPicks.replaceChildren(...picks.map((k) => {
       const b = document.createElement('button');
       b.setAttribute('aria-label', SWEETS[k][1]);
@@ -4321,7 +4346,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.fishCrumbs.classList.remove('crumble');
     void el.fishCrumbs.offsetWidth;   // (to play it again)
     el.fishCrumbs.classList.add('crumble');
-    el.cupsText.textContent = ev.text;
+    el.cupsText.textContent = told(ev.text);
     if (ev.type !== 'piece') {   // the greedy fish (the last piece slips back), or a koi (no harm done)
       if (ev.piece !== null) { movePiece(ev.piece, 0, now + 700); setTimeout(() => sfx('blocked'), 700); }
       if (tip) rabbitTip('Wait till a glowing fish swims into the ring… then tap! Shoo, greedy fish!', null, 4200, true);   // stuck: the Rabbit's tip, and the greedy fish swims off
@@ -4332,7 +4357,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.fishCrumbs.disabled = true;
     plankAt = now + 1500;
     fishing = { until: plankAt + 2200 };
-    el.cupsText.textContent = `${ev.text} ${done.text}`;
+    el.cupsText.textContent = told(`${ev.text} ${done.text}`);
     hush();
     voice(done.text, 'narrator');
     say(SNEAK_GOAL);
@@ -4512,7 +4537,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // A line on the card, and the Queen saying it (or `line`) aloud.
   function croquetSays(text, line) {
-    el.cupsText.textContent = text;
+    el.cupsText.textContent = told(text);
     hush();
     voice(line || text, 'queen');
   }
@@ -4537,7 +4562,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       if (ev.type === 'turn' && ev.who === 'alice') {
         game.aim = aimOf(c, 'alice');   // pointed at her next soldier again, to turn from there
         if (game.queenMissed) croquetSays('Your turn, Samyra!', pick(CROQUET_SPEAKS.queenMiss));
-        else if (c.moving === null && el.cupsText.textContent === 'The Queen’s turn…') el.cupsText.textContent = 'Your turn, Samyra!';
+        else if (c.moving === null && el.cupsText.textContent === 'The Queen’s turn…') el.cupsText.textContent = told('Your turn, Samyra!');
         game.queenMissed = false;
       }
     }
@@ -4696,7 +4721,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       el.caption.classList.add('fading');
       captionTimer = setTimeout(() => { el.caption.hidden = true; }, 250);
     }, Math.max(0, ms - 250));
-    el.caption.textContent = text;
+    el.caption.textContent = told(text);
     el.caption.classList.remove('fading');
     el.caption.hidden = false;
     el.caption.style.animation = 'none';
@@ -4708,7 +4733,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // fairy tale; the White Rabbit a man's voice pitched up, like a small animal talking, at the same easy pace in every chapter; the rest each their
   // own. [woman or man, pitch, rate, which of the device's matching voices: 0 the best, 1 the next, if there is one]
   const VOICES = {
-    narrator: ['f', 1.1, 0.85], rabbit: ['m', 1.75, 0.8], alice: ['f', 1.4, 1], arianna: ['f', 1.85, 0.95], sister: ['f', 1.3, 0.95, 1], queen: ['f', 0.9, 0.95], whitequeen: ['f', 0.95, 0.9],
+    narrator: ['f', 1.1, 0.85], rabbit: ['m', 1.75, 0.8], alice: ['f', 1.4, 1], samyra: ['f', 1.4, 1], arianna: ['f', 1.85, 0.95], sister: ['f', 1.3, 0.95, 1], queen: ['f', 0.9, 0.95], whitequeen: ['f', 0.95, 0.9],
     knight: ['m', 0.9, 0.95], bishop: ['m', 0.8, 0.85, 1], rook: ['m', 0.6, 0.8],   // the Looking-Glass's chess pieces
     hatter: ['m', 1.2, 1.1], marchhare: ['m', 1.55, 1.15], dormouse: ['f', 1.7, 0.8], caterpillar: ['m', 0.6, 0.7],
     snowman: ['m', 1.3, 0.9], gingergirl: ['f', 1.6, 0.95], gingerboy: ['m', 1.6, 0.95], santa: ['m', 0.7, 0.85],   // the Land of Sweets
@@ -4774,14 +4799,14 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // Returns what is saying it (the recording, or the device's line), for stillSaying.
   function voice(text, who = 'narrator') {
     if (!settings.sound) return;
-    const words = L.spokenWords(text), name = L.voiceKey(who, words);
+    const words = L.spokenWords(told(text)), name = L.voiceKey(who, words);
     if (!words) return;
     voiceBegunAt = performance.now();
     if (voiceClips.has(name) && ensureAudio()) { playClip(name); return clipNow; }
     if (!window.speechSynthesis) return;
     if (clipNow) hush();
     if (speechSynthesis.pending) speechSynthesis.cancel();
-    const [kind, pitch, rate, nth] = VOICES[who] || VOICES.other, line = new SpeechSynthesisUtterance(L.saidAs(words)), v = pickVoice(kind, nth);
+    const [kind, pitch, rate, nth] = VOICES[who === 'alice' && lead === 'arya' ? 'sister' : who] || VOICES.other, line = new SpeechSynthesisUtterance(L.saidAs(words)), v = pickVoice(kind, nth);
     if (v) line.voice = v;
     line.lang = v ? v.lang : 'en-GB';
     line.pitch = pitch;
@@ -4850,7 +4875,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function speak(who, text, ms = 2600, aloud = false) {
     const now = performance.now();
     const said = aloud || intro || woodIntro || welcome ? voice(text, who) : null;
-    bubbles.set(who, { text, at: now, until: now + ms, said });
+    bubbles.set(who, { text: told(text), at: now, until: now + ms, said });
   }
 
   // One speaker at a time in the scripted scenes: the next line waits while the last is still up (a caption, or anyone's
@@ -5160,7 +5185,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     asked.set(set, used);
     el.riddleIcon.replaceChildren(PAINTED.has(c.type) ? Object.assign(new Image(), { src: creatureSprite(c.type, 0, 128).toDataURL(), alt: '', width: 96, height: 96 }) : info.emoji);
     el.riddleTitle.textContent = `The ${info.name}’s riddle`;
-    el.riddleQ.textContent = riddle.q;
+    el.riddleQ.textContent = told(riddle.q);
     el.riddleText.textContent = 'Tap the right answer.';
     if (game.tea || game.wood) {   // each friend (or the Cat) reads their riddle out, and the answers, for children who can't read yet
       const names = riddle.answers.map(([, label]) => label);
@@ -5183,11 +5208,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     for (const b of el.riddleAnswers.children) b.disabled = true;
     button.classList.add(right ? 'right' : 'wrong');
     const events = L.answer(game, right), next = events.find((ev) => ev.type === 'wrongAnswer');
-    el.riddleText.textContent = events[0] ? events[0].text : '';
+    el.riddleText.textContent = events[0] ? told(events[0].text) : '';
     if ((game.tea || game.wood) && events[0]) { hush(); voice(events[0].text, riddleVoice(c)); }
     sfx(right ? 'clear' : 'blocked');
     setTimeout(() => {
-      if (next) { openRiddle(c); el.riddleText.textContent = next.text; return; }
+      if (next) { openRiddle(c); el.riddleText.textContent = told(next.text); return; }
       el.riddle.hidden = true;
       lastFrame = performance.now();
       handle(events);
@@ -5276,29 +5301,29 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (endKind === 'won' && game.castle) {   // the Looking-Glass: Alice wakes up at home, the end of The Story
       el.endIcon.textContent = '🐱💤';
       el.endTitle.textContent = 'What a curious dream!';
-      el.endText.textContent = `Samyra followed the White Rabbit, took tea with the Hatter, found the Cheshire Cat, crossed the Looking-Glass to the White Queen’s feast, and flew home from the Land of Sweets in Santa’s sleigh… or was it all a dream? THE END. (${stats})`;
+      el.endText.textContent = told(`Samyra followed the White Rabbit, took tea with the Hatter, found the Cheshire Cat, crossed the Looking-Glass to the White Queen’s feast, and flew home from the Land of Sweets in Santa’s sleigh… or was it all a dream? THE END. (${stats})`);
       el.btnAgain.textContent = 'Play again from the start';
     } else if (endKind === 'woodWon') {   // the Tulgey Wood: the Cat found; on through the portal, or play it again
       el.endIcon.textContent = '😸✨';
       el.endTitle.textContent = 'You found the Cheshire Cat!';
-      el.endText.textContent = `Samyra crossed the bridge, crept past the Queen’s soldiers and outran the Jabberwock. The Cat gave her a sticker for her book… and the portal glows open! (${stats})`;
+      el.endText.textContent = told(`Samyra crossed the bridge, crept past the Queen’s soldiers and outran the Jabberwock. The Cat gave her a sticker for her book… and the portal glows open! (${stats})`);
       el.btnAgain.textContent = 'Through the portal ▶';
     } else if (endKind === 'won' && game.tea) {   // the Tea Party
       el.endIcon.textContent = game.bonus ? '🗝️⭐' : '🗝️';
       el.endTitle.textContent = 'The gate swings open!';
-      el.endText.textContent = `With the Queen’s golden key, Samyra unlocked the garden gate and skipped off home.${game.bonus ? ' And the Queen gave her a gold star ⭐ for painting every rose red!' : ''} (${stats})`;
+      el.endText.textContent = told(`With the Queen’s golden key, Samyra unlocked the garden gate and skipped off home.${game.bonus ? ' And the Queen gave her a gold star ⭐ for painting every rose red!' : ''} (${stats})`);
       el.btnAgain.textContent = 'Play a new maze';
     } else if (endKind === 'won') {
       el.endIcon.textContent = home ? '🏡' : '✨';
       el.endTitle.textContent = home ? 'Home sweet home!' : 'Welcome to Wonderland!';
-      el.endText.textContent = (home
+      el.endText.textContent = told((home
         ? 'Samyra made it home just in time for tea. ☕'
-        : 'Samyra tumbled through the shimmering portal into a land of talking flowers and never-ending tea parties.') + ` (${stats})`;
+        : 'Samyra tumbled through the shimmering portal into a land of talking flowers and never-ending tea parties.') + ` (${stats})`);
       el.btnAgain.textContent = 'Play a new maze';
     } else {
       el.endIcon.textContent = '💔';
       el.endTitle.textContent = 'Oh no!';
-      el.endText.textContent = 'Samyra ran out of hearts. Wonderland was too curious this time.';
+      el.endText.textContent = told('Samyra ran out of hearts. Wonderland was too curious this time.');
       el.btnAgain.textContent = 'Try this maze again';
     }
     el.btnReplay.hidden = endKind !== 'woodWon';
@@ -5522,7 +5547,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
           }
           if (game.candy) {   // Santa's sleigh: a sticker, a word from Santa, and they fly home
             releaseAll();
-            say('Santa’s sleigh! Climb in, Samyra, Arianna and Kitty!');
+            say('Santa’s sleigh! Climb in, [Samyra|Arya, Samyra], Arianna and Kitty!');
             chapterSticker('candy', 'A sleigh sticker for your book!');
             narrate('A sleigh sticker for your book!');
             const from = game, found = game.candy.found;
@@ -5717,10 +5742,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   // ---------- HUD ----------
-  function say(text) { el.message.textContent = text; }
+  function say(text) { el.message.textContent = told(text); }
 
   function banner(text) {
-    el.toast.textContent = text;
+    el.toast.textContent = told(text);
     el.toast.classList.remove('show');
     void el.toast.offsetWidth;   // restart the animation if a banner is already showing
     el.toast.classList.add('show');
@@ -6015,48 +6040,65 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     pos.y += (target.y - pos.y) * k;
   }
 
-  // Arianna, Samyra's little sister, trotting along beside her: she keeps to the way Samyra came (`trail`), `back` tiles
-  // behind and `side` tiles to her left, so she's never in a hedge nor between Samyra and the camera. Only for show: she
-  // never blocks the way, and nobody can catch her. Now and then, in a maze, she asks if they're lost: sooner in a dead end.
-  const ARIANNA = { size: 0.7, back: 0.4, side: 0.29, ask: 60000, askDeadEnd: 25000, first: 30000 };
-  let arianna = null;   // { x, y, angle, stride, amp, trail, quiet }: where she shows (null: beside Samyra afresh)
-  function ariannaWalk(dt) {
+  // Whoever follows the leader, trotting along beside her: Arianna, and Samyra too when Arya leads. They keep to the way she
+  // came (`path`), each `back` tiles behind and `side` tiles to her left (below 0, her right: so there's one each side of
+  // Arya), which keeps them out of the hedges and out of the camera's way. Only for show: they never block the way, and
+  // nobody can catch them. Now and then, in a maze, Arianna asks if they're lost: sooner in a dead end. [size: beside the
+  // leader's; bush, tea, feast, home: how far to her side hiding in a bush, at the tea table, at the feast (and how high a
+  // stool she's on) and sat on the blanket at home]
+  const FOLLOWERS = {
+    samyra: [{ who: 'arianna', size: 0.7, back: 0.4, side: 0.29, bush: 0.12, tea: 0.6, feast: -0.36, stool: 0.2, home: 0.42 }],
+    arya: [
+      { who: 'samyra', size: 0.86, back: 0.4, side: 0.3, bush: 0.12, tea: 0.6, feast: -0.38, stool: 0.08, home: -0.44 },
+      { who: 'arianna', size: 0.6, back: 0.36, side: -0.29, bush: -0.12, tea: -0.6, feast: 0.38, stool: 0.27, home: 0.42 },
+    ],
+  };
+  const LOST = { ask: 60000, askDeadEnd: 25000, first: 30000 };   // how often Arianna asks
+  let followers = [];   // [{ ...her FOLLOWERS, x, y, angle, stride, amp }]: where each shows (none: beside the leader afresh)
+  let path = [], quiet = 0;   // the way the leader came, latest first; how long since Arianna last asked
+  const followerNamed = (who) => followers.find((a) => a.who === who);
+  function followWalk(dt) {
     const at = { x: aliceDraw.x, y: aliceDraw.y }, now = performance.now(), size = aliceSize, seat = teaPose(now).sit, { laid = 0, home = false } = feast ? feastPose(now) : {};
-    const fresh = !arianna || Math.hypot(arianna.trail[0].x - at.x, arianna.trail[0].y - at.y) > 1.5;
-    if (fresh) arianna = { x: at.x, y: at.y, angle: aliceAngle, stride: 0, amp: 0, quiet: ARIANNA.ask - ARIANNA.first, ...arianna, trail: [at] };
-    const a = arianna, { trail } = a;
-    if (Math.hypot(trail[0].x - at.x, trail[0].y - at.y) > 0.03) trail.unshift(at);
-    if (trail.length > 80) trail.pop();
-    const bush = !!game.sneak && !game.sneak.done && L.hidden(game);   // hiding: close in beside her
-    let left = escort ? 1 : (bush ? 0.1 : ARIANNA.back) * size, i = 0, p = trail[0];
-    while (i + 1 < trail.length) {
-      const q = trail[i + 1], d = Math.hypot(q.x - trail[i].x, q.y - trail[i].y);
-      if (d >= left) { p = { x: trail[i].x + ((q.x - trail[i].x) * left) / d, y: trail[i].y + ((q.y - trail[i].y) * left) / d }; break; }
-      left -= d;
-      p = q;
-      i++;
+    if (!followers.length) quiet = LOST.ask - LOST.first;
+    const fresh = !followers.length || Math.hypot(path[0].x - at.x, path[0].y - at.y) > 1.5;
+    if (fresh) {
+      followers = FOLLOWERS[lead].map((f) => ({ ...f, x: at.x, y: at.y, angle: aliceAngle, stride: 0, amp: 0 }));
+      path = [at];
     }
-    const ahead = trail[Math.max(0, i - 1)], here = trail[i + 1] || trail[i], len = Math.hypot(ahead.x - here.x, ahead.y - here.y);
-    const dx = len > 0.02 ? (ahead.x - here.x) / len : Math.cos(aliceAngle), dy = len > 0.02 ? (ahead.y - here.y) / len : Math.sin(aliceAngle);
-    const side = (bush ? 0.12 : ARIANNA.side) * size, want = { x: p.x + dy * side, y: p.y - dx * side };
-    if (seat > 0) { want.x += (at.x + 0.6 - want.x) * seat; want.y += (at.y - 0.05 - want.y) * seat; }   // at the tea table: standing by Samyra's chair
-    if (laid > 0) { want.x = at.x - 0.36; want.y = at.y + 0.02; }   // at the feast: beside her at the table, up on a stool (see updateArianna)
-    if (home) { want.x = at.x + 0.42; want.y = at.y + 0.05; }   // woken up at home: sat beside her on the blanket
-    const ox = a.x, oy = a.y, k = fresh || home ? 1 : Math.min(1, dt / 130);
-    a.x += (want.x - a.x) * k;
-    a.y += (want.y - a.y) * k;
-    const mx = a.x - ox, my = a.y - oy, moved = fresh ? 0 : Math.hypot(mx, my), walking = moved > dt * 0.00025;
-    a.stride += moved / ARIANNA.size;   // (shorter legs, quicker steps)
-    a.amp += ((walking ? 1 : 0) - a.amp) * Math.min(1, dt / 120);
-    const talks = saying('arianna', now), face = walking ? Math.atan2(my, mx) : talks ? Math.atan2(at.y - a.y, at.x - a.x) : aliceAngle;
-    a.angle += Math.atan2(Math.sin(face - a.angle), Math.cos(face - a.angle)) * Math.min(1, dt / 140);
+    if (Math.hypot(path[0].x - at.x, path[0].y - at.y) > 0.03) path.unshift(at);
+    if (path.length > 120) path.pop();
+    const bush = !!game.sneak && !game.sneak.done && game.sneak.bushes.some((b) => b.x === game.alice.x && b.y === game.alice.y);   // hidden in a bush: close in beside her
+    for (const a of followers) {
+      let left = escort ? 0.6 + a.back : (bush ? 0.1 : a.back) * size, i = 0, p = path[0];
+      while (i + 1 < path.length) {
+        const q = path[i + 1], d = Math.hypot(q.x - path[i].x, q.y - path[i].y);
+        if (d >= left) { p = { x: path[i].x + ((q.x - path[i].x) * left) / d, y: path[i].y + ((q.y - path[i].y) * left) / d }; break; }
+        left -= d;
+        p = q;
+        i++;
+      }
+      const ahead = path[Math.max(0, i - 1)], here = path[i + 1] || path[i], len = Math.hypot(ahead.x - here.x, ahead.y - here.y);
+      const dx = len > 0.02 ? (ahead.x - here.x) / len : Math.cos(aliceAngle), dy = len > 0.02 ? (ahead.y - here.y) / len : Math.sin(aliceAngle);
+      const side = (bush ? a.bush : a.side) * size, want = { x: p.x + dy * side, y: p.y - dx * side };
+      if (seat > 0) { want.x += (at.x + a.tea - want.x) * seat; want.y += (at.y - 0.05 - want.y) * seat; }   // at the tea table: standing by her chair
+      if (laid > 0) { want.x = at.x + a.feast; want.y = at.y + 0.02; }   // at the feast: beside her at the table, up on a stool (see updateFollower)
+      if (home) { want.x = at.x + a.home; want.y = at.y + 0.05; }   // woken up at home: sat beside her on the blanket
+      const ox = a.x, oy = a.y, k = fresh || home ? 1 : Math.min(1, dt / 130);
+      a.x += (want.x - a.x) * k;
+      a.y += (want.y - a.y) * k;
+      const mx = a.x - ox, my = a.y - oy, moved = fresh ? 0 : Math.hypot(mx, my), walking = moved > dt * 0.00025;
+      a.stride += moved / a.size;   // (shorter legs, quicker steps)
+      a.amp += ((walking ? 1 : 0) - a.amp) * Math.min(1, dt / 120);
+      const talks = saying(a.who, now), face = walking ? Math.atan2(my, mx) : talks ? Math.atan2(at.y - a.y, at.x - a.x) : aliceAngle;
+      a.angle += Math.atan2(Math.sin(face - a.angle), Math.cos(face - a.angle)) * Math.min(1, dt / 140);
+    }
     // "Samyra Didi, are we lost?": only while walking a maze, with nobody else talking and nothing to be quiet about.
     const ways = Object.values(L.DIRS).filter(([wx, wy]) => L.isOpen(game, game.alice.x + wx, game.alice.y + wy)).length;
     if (!playing() || intro || woodIntro || welcome || arrival || tea || feast || escort || pulling || game.board || ways > 3
       || (game.castle && game.castle.arrived) || (game.sneak && !game.sneak.done) || !el.riddle.hidden || !el.cups.hidden) return;
-    a.quiet += dt;
-    if (a.quiet < (ways === 1 ? ARIANNA.askDeadEnd : ARIANNA.ask) || bubbles.size || talking() || !el.caption.hidden) return;
-    a.quiet = 0;
+    quiet += dt;
+    if (quiet < (ways === 1 ? LOST.askDeadEnd : LOST.ask) || bubbles.size || talking() || !el.caption.hidden) return;
+    quiet = 0;
     speak('arianna', 'Samyra Didi, are we lost?', 2600, true);
   }
 
@@ -6113,7 +6155,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const walking = held.length > 0 || bobAmp > 0.3, talking = !el.riddle.hidden || !!tea;
     zoom += ((talking ? -1 : L.cameraZoom(game, facing, walking)) - zoom) * Math.min(1, dt / 500);
     swing(performance.now());
-    ariannaWalk(dt);
+    followWalk(dt);
   }
 
   function emoji(c, char, cx, cy, size, alpha = 1) {
@@ -6363,7 +6405,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         ctx.fillStyle = glow;
         ctx.fillRect(ax - t * 0.7, ay - t * 0.7, t * 1.4, t * 1.4);
       }
-      if (!hiding || behind) drawArianna(ctx, t);
+      if (!hiding || behind) for (const a of followers) drawFollower(ctx, t, a);
       drawAlice(ctx, ax, ay, t, landing.lift, landing.tilt);
       if (hiding && !behind) emoji(ctx, '🌳', ax, ay + t * 0.12, t * 0.95);
       if (s && s.chained > 0) {   // chained up: the chain, the padlock, and the seconds left
@@ -6613,7 +6655,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // Where someone stands, in tiles, and how tall (for a bubble over their head).
   function speakerAt(who) {
     if (who === 'alice') return { x: aliceDraw.x, y: aliceDraw.y, tall: ALICE_3D * aliceSize };
-    if (who === 'arianna') return arianna && { x: arianna.x, y: arianna.y, tall: ALICE_3D * ARIANNA.size * aliceSize };
+    const girl = followerNamed(who);
+    if (girl) return { x: girl.x, y: girl.y, tall: ALICE_3D * girl.size * aliceSize };
     if (who === 'rabbit') return rabbitDraw && { x: rabbitDraw.x, y: rabbitDraw.y, tall: 0.7 };
     if (who === 'dormouse') return game.table && { x: game.table.x - 0.3, y: game.table.y, tall: 0.55 };
     if (who === 'caterpillar') return game.caterpillar && { x: game.caterpillar.x, y: game.caterpillar.y, tall: 0.55 };
@@ -6748,7 +6791,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // She stands a little taller than her tile, and each pose is painted once at the board's pixel size.
   const aliceSprites = new Map();
 
-  function aliceSprite(dir, pose, px, who = 'samyra') {
+  function aliceSprite(dir, pose, px, who = lead) {
     const key = `${who}:${dir}:${pose}:${px}${festive ? ':hat' : ''}`;
     if (!aliceSprites.has(key)) {
       const canvas = document.createElement('canvas');
@@ -6798,11 +6841,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     c.restore();
   }
 
-  // Arianna in 2D: the same figure, smaller, in her own colours, facing the way she trots.
-  function drawArianna(c, s) {
-    if (!arianna) return;
-    const a = arianna, x = Math.cos(a.angle), y = Math.sin(a.angle), dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
-    const pose = a.amp > 0.3 ? 1 + (Math.floor(a.stride * 4) % 4) : 0, sprite = aliceSprite(dir, pose, Math.round(s * dpr), 'arianna'), k = ARIANNA.size * aliceSize;
+  // A follower in 2D: the same figure, smaller, in her own colours, facing the way she trots.
+  function drawFollower(c, s, a) {
+    const x = Math.cos(a.angle), y = Math.sin(a.angle), dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
+    const pose = a.amp > 0.3 ? 1 + (Math.floor(a.stride * 4) % 4) : 0, sprite = aliceSprite(dir, pose, Math.round(s * dpr), a.who), k = a.size * aliceSize;
     c.save();
     c.translate((a.x + 0.5) * s, (a.y + 0.9) * s - (arrival ? arrivalPose(performance.now()).lift * s : 0));
     c.scale(k, k);
@@ -6846,7 +6888,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (pose === 2 || pose === 4) g.translate(0, -0.012);   // she rises a little as her legs pass
 
     const hb = side ? -d * 0.05 : 0;   // side on, her hair streams out behind
-    if (!back) {
+    if (!back && !look.bun) {
       paint(HAIR, () => {   // long hair falling behind her shoulders
         g.moveTo(-0.1 + hb, -0.9);
         g.quadraticCurveTo(-0.165 + hb, -0.74, -0.13 + hb, -0.6);
@@ -6910,11 +6952,12 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const fx = side ? d * 0.035 : 0;   // side on, her face turns the way she's going
     paint(SKIN, () => g.rect(-0.022, -0.8, 0.044, 0.06), false);   // neck
     paint(back ? HAIR : SKIN, oval(0, -0.875, 0.084, 0.095));
+    if (look.bun) paint(HAIR, oval(side ? -d * 0.05 : 0, -0.995, 0.042, 0.038));   // Arya's bun
     if (look.bunches) for (const b of side ? [-d] : [-1, 1]) {   // Arianna's bunches
       paint(HAIR, oval(b * 0.125, -0.87, 0.036, 0.062));
       paint(look.band, oval(b * 0.1, -0.905, 0.016, 0.016), false);
     }
-    if (back) {
+    if (back && !look.bun) {
       paint(HAIR, () => {   // from behind: hair down her back, with wavy ends
         g.moveTo(-0.09, -0.9);
         g.quadraticCurveTo(-0.16, -0.75, -0.125, -0.6);
@@ -6925,7 +6968,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       g.strokeStyle = 'rgba(150, 140, 180, .3)';   // strands
       for (const s of [-0.05, 0, 0.05]) { g.beginPath(); g.moveTo(s * 0.8, -0.9); g.quadraticCurveTo(s * 1.6, -0.75, s * 1.4, -0.62); g.stroke(); }
       g.strokeStyle = INK;
-    } else {
+    } else if (!back) {
       if (side) paint(HAIR, oval(-d * 0.055, -0.89, 0.06, 0.088), false);   // the back of her head
       const o = fx * 0.4;
       paint(HAIR, () => {   // crown and fringe, with locks down by her cheeks
@@ -7374,7 +7417,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // Alice's sister (the opening scene): sitting on a red-and-white checked picnic blanket in a lilac dress, her brown hair
   // in a bun, reading a book "without pictures" (a plain green cover). Over 4 frames she breathes and, on the last, turns a
   // page: it lifts up over the top of the book.
-  function paintSister(g, frame) {
+  // (`left`: just the blanket, and the book left open on it.)
+  function paintSister(g, frame, left = false) {
     const { grad, ball, oval, shape, paint, tube, grounded } = creatureBrushes(g);
     const bob = [0, 0.004, 0, -0.004][frame], lift = [0, 0, 0.5, 1][frame];
     const SKIN = (x, y, r) => ball(x, y, r, '#f0cba8', '#dba67f', '#bb7f58', '#7a4a30');
@@ -7399,6 +7443,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     paint(grad(0, -0.19, 0, 0.03, 'rgba(60, 30, 40, .2)', 'rgba(60, 30, 40, 0)', 'rgba(255, 255, 255, .15)'), () => g.rect(-0.5, -0.2, 1, 0.25), false);
     g.restore();
     g.beginPath(); BLANKET(); g.stroke();
+    if (left) {
+      paint('#44713f', shape(-0.17, -0.02, -0.13, -0.15, 0.13, -0.15, 0.17, -0.02));
+      for (const s of [-1, 1]) paint('#fffaf0', shape(0, -0.03, 0, -0.145, s * 0.12, -0.14, s * 0.15, -0.035));
+      return;
+    }
 
     grounded(LILAC(-0.1, -0.25, 0.4), () => {   // her long skirt, spread out over the blanket
       g.moveTo(-0.075, -0.4); g.bezierCurveTo(-0.14, -0.34, -0.3, -0.2, -0.3, -0.06);
@@ -7955,10 +8004,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     line('rgba(255, 255, 255, .9)', 0.01, () => { g.moveTo(-0.4, -0.2); g.lineTo(-0.4, -0.12); g.moveTo(-0.44, -0.16); g.lineTo(-0.36, -0.16); });   // a little four-point sparkle
   }
 
-  const PAINTED = new Set(['cat', 'dog', 'hatter', 'queen', 'rabbit', 'caterpillar', 'teatable', 'oak', 'sister', 'dinah', 'marchhare', 'dormouse', 'chair']);
+  const PAINTED = new Set(['cat', 'dog', 'hatter', 'queen', 'rabbit', 'caterpillar', 'teatable', 'oak', 'sister', 'picnic', 'dinah', 'marchhare', 'dormouse', 'chair']);
   const CREATURE_FRAMES = 12, CREATURE_FRAME_MS = 150;
   const OWN_LOOPS = {
-    dog: [paintDog, 4], rabbit: [paintRabbit, 12], caterpillar: [paintCaterpillar, 4], teatable: [paintTeaTable, 1], oak: [paintOak, 1], sister: [paintSister, 4], dinah: [paintDinah, 4], hatter: [paintHatter, HATTER_FRAMES], queen: [paintQueen, QUEEN_FRAMES],
+    dog: [paintDog, 4], rabbit: [paintRabbit, 12], caterpillar: [paintCaterpillar, 4], teatable: [paintTeaTable, 1], oak: [paintOak, 1], sister: [paintSister, 4], picnic: [(g) => paintSister(g, 0, true), 1], dinah: [paintDinah, 4], hatter: [paintHatter, HATTER_FRAMES], queen: [paintQueen, QUEEN_FRAMES],
     marchhare: [paintMarchHare, 6], dormouse: [paintDormouseTeapot, 4], chair: [paintChair, 1],
   };   // painters with their own frame count
   const creatureSprites = new Map();
@@ -8774,18 +8823,16 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     sun.shadow.normalBias = 0.02;
     // The exit's light is always there, dark when unused: adding a light later would rebuild every shader.
     const exitLight = new THREE.PointLight('#ffffff', 0, 4, 2);
-    const hemi = new THREE.HemisphereLight(), dot = canvasTexture(glowDot(32, 0.2)), sky = makeSky(dot), alice = buildAlice3d(), arianna = buildAlice3d(GIRLS.arianna);
+    const hemi = new THREE.HemisphereLight(), dot = canvasTexture(glowDot(32, 0.2)), sky = makeSky(dot), girls = { samyra: buildAlice3d(GIRLS.samyra), arya: buildAlice3d(GIRLS.arya), arianna: buildAlice3d(GIRLS.arianna) };
     const blob = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMap = canvasTexture(blobImage());
-    // A soft shade right under Alice's feet, so she stays grounded in the hedges' shadow too.
-    const feet = new THREE.Mesh(blob, new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false }));
-    feet.scale.setScalar(0.36);
-    feet.position.y = 0.004;
-    alice.group.add(feet);
-    const smallFeet = new THREE.Mesh(blob, feet.material.clone());   // and under Arianna's
-    smallFeet.scale.setScalar(0.36);
-    smallFeet.position.y = 0.005;
-    arianna.group.add(smallFeet);
-    scene.add(hemi, sun, sun.target, exitLight, sky.group, alice.group, arianna.group);
+    // A soft shade right under each girl's feet, so she stays grounded in the hedges' shadow too.
+    Object.values(girls).forEach((girl, i) => {
+      girl.feet = new THREE.Mesh(blob, new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false }));
+      girl.feet.scale.setScalar(0.36);
+      girl.feet.position.y = 0.004 + 0.0005 * i;
+      girl.group.add(girl.feet);
+    });
+    scene.add(hemi, sun, sun.target, exitLight, sky.group, ...Object.values(girls).map((girl) => girl.group));
     // The hedges' shadows bulge with them.
     const hedgeDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     hedgeDepth.onBeforeCompile = (shader) => {
@@ -8794,7 +8841,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         '#include <begin_vertex>\ntransformed += lumps((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz);');
     };
     return {
-      renderer, scene, camera: new THREE.PerspectiveCamera(60, 1, 0.05, 300), hemi, sun, exitLight, sky, alice, arianna, feet, smallFeet, dot,
+      renderer, scene, camera: new THREE.PerspectiveCamera(60, 1, 0.05, 300), hemi, sun, exitLight, sky, girls, dot,
+      get alice() { return girls[lead]; },   // whoever leads
+      get feet() { return girls[lead].feet; },
       hedge: null, hedgeDepth, blob, blobMap,
       hazeColor: new THREE.Color(), probe: new THREE.Vector3(),
       xray: new THREE.MeshBasicMaterial({   // the glow of things to pick up, seen through Alice
@@ -9282,7 +9331,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // The paintings for Chapter 1's sky, made once: three soft clouds, the balloon's stripes, and Samyra's name in
   // cloud.
   function skyPaintings() {
-    const word = HEROINE;
+    const word = L.LEADS[lead].name;
     if (world.skyArt && world.skyArt.for !== word) world.skyArt = null;
     if (!world.skyArt) {
       const rnd = seeded(4242);
@@ -10022,7 +10071,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
     const inSight = updateModels(now, fogAt);
     updateAlice(now, inSight);
-    updateArianna(now, inSight);
+    for (const who of Object.keys(world.girls)) if (who !== lead) updateFollower(now, inSight, world.girls[who], followerNamed(who));
     renderer.render(scene, camera);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -10416,7 +10465,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         model.group.rotation.y = -Math.PI / 2;
       }
       ground(shadow, x, z, k.hop ? 0 : 0.5);
-      if (!game.candy) stand(model, x, z, 0, 1);   // (on the sugar path she's always just ahead: Alice needn't fade to show her)
+      if (!game.candy && p.kind !== 'picnic') stand(model, x, z, 0, 1);   // (on the sugar path she's always just ahead: Alice needn't fade to show her)
     }
     for (const { tr, model, shadow } of maze.treats) {   // the gloves and fan, once dropped, until Alice picks them up
       const show = tr.dropped && !tr.taken;
@@ -10665,7 +10714,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     for (const wall of world.maze.hedges) wall.visible = !home;
     world.maze.exit.group.visible = !home;
     cs.yardLawn.visible = !home;
-    cs.homeLawn.visible = cs.blanket.visible = cs.sister.group.visible = home;
+    cs.homeLawn.visible = cs.blanket.visible = home;
+    cs.sister.group.visible = home && lead !== 'arya';
     const dinah = world.maze.props.find((k) => k.p.kind === 'dinah');
     if (game.castle.arrived && !cs.kit.from && dinah) cs.kit.from = dinah.model.group.position.clone();   // where she was, before the game took her away
     for (const k of world.maze.props) {   // a prop the game has taken away (Dinah in Alice's arms, the Queen at the feast) is hidden
@@ -11581,19 +11631,19 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     };
   }
 
-  // Arianna, each frame, wherever ariannaWalk has put her.
-  function updateArianna(now, shown) {
-    const model = world.arianna, a = arianna, { cam } = view3d;
+  // A follower, each frame, wherever followWalk has put her (no `a`: she isn't in this story).
+  function updateFollower(now, shown, model, a) {
+    const { cam } = view3d;
     const blinking = game.invuln > 0 && Math.floor(now / 120) % 2 === 0;
     model.group.visible = !!a && !blinking && game.status !== 'fell';
     if (!model.group.visible) return;
-    const x = a.x + 0.5, z = a.y + 0.5, size = ARIANNA.size * aliceSize, { laid = 0, home = false } = feast ? feastPose(now) : {}, talk = saying('arianna', now);
+    const x = a.x + 0.5, z = a.y + 0.5, size = a.size * aliceSize, { laid = 0, home = false } = feast ? feastPose(now) : {}, talk = saying(a.who, now);
     const landing = arrival ? arrivalPose(now - 220) : { lift: 0, dip: 0, sway: 0 };   // she lands a moment after Samyra
-    model.group.position.set(x, home ? -(ALICE_HIP - 0.05) * size : landing.lift + bridgeLift(x, z) + 0.2 * laid, z);
+    model.group.position.set(x, home ? -(ALICE_HIP - 0.05) * size : landing.lift + bridgeLift(x, z) + a.stool * laid, z);
     model.group.scale.set(size, size * (1 - landing.dip), size);
     model.group.rotation.set(0, home ? 0 : Math.PI / 2 - a.angle, landing.sway, 'YXZ');
     const mood = moodNow(now);
-    model.face(now, mood !== 'calm' ? mood : talk ? 'worried' : 'happy', talk, home ? -0.35 : 0);
+    model.face(now, mood !== 'calm' ? mood : talk ? 'worried' : 'happy', talk, home ? -0.35 * Math.sign(a.home) : 0);
     model.pose(a.stride, a.amp, now, home ? 1 : 0, 0, home ? 1 : 0);
     // See-through when she'd hide something, and gone when the camera comes right up to her.
     const depth = (x - cam.x) * cam.dx + (z - cam.y) * cam.dy, box = screenBox(x, z, 0, ALICE_3D * size, 0.3 * size);
@@ -11601,7 +11651,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     a.fade = (a.fade ?? 1) + ((hides && !home && !tea ? ALICE_SEE_THROUGH : 1) - (a.fade ?? 1)) * 0.12;
     const opacity = Math.min(1, Math.max(0, (depth - 0.3) / 0.3)) * a.fade;
     model.setOpacity(opacity);
-    world.smallFeet.material.opacity = home || landing.lift > 0.05 ? 0 : opacity;
+    model.feet.material.opacity = home || landing.lift > 0.05 ? 0 : opacity;
     model.group.visible = opacity > 0.01;
   }
 
@@ -11611,8 +11661,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function updateAlice(now, shown) {
     const { alice } = world, { follow, shoulder, trail } = view3d, x = aliceDraw.x + 0.5, z = aliceDraw.y + 0.5;
     const landing = arrival ? arrivalPose(now) : { lift: 0, tilt: 0, dip: 0, sway: 0 }, seated = teaPose(now), playing = croquet && croquet.walkers.alice;
-    // When Arianna speaks, Samyra turns her head to her (no further than a neck goes).
-    const to = arianna && saying('arianna', now) && !intro ? Math.PI / 2 - Math.atan2(arianna.y - aliceDraw.y, arianna.x - aliceDraw.x) - (Math.PI / 2 - aliceAngle) : 0;
+    // When a sister following her speaks, she turns her head to her (no further than a neck goes).
+    const from = !intro && followers.find((a) => saying(a.who, now)), to = from ? Math.PI / 2 - Math.atan2(from.y - aliceDraw.y, from.x - aliceDraw.x) - (Math.PI / 2 - aliceAngle) : 0;
     alice.face(now, moodNow(now), saying('alice', now), Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(to), Math.cos(to)))));
     alice.group.position.set(x, landing.lift - ALICE_SEAT * seated.sit * aliceSize + bridgeLift(x, z), z - TEA_CHAIR_IN * seated.sit);   // in her chair, drawn up to the table (or up on a bridge)
     alice.group.scale.set(aliceSize, aliceSize * (1 - landing.dip), aliceSize);   // landing, her knees give a little
@@ -11723,11 +11773,18 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     [0.62, 0.64, 0.077, 0.074, 0.05, 0.004, 96], [0.78, 0.625, 0.074, 0.068, 0.03, 0.002, 98],
     [0.95, 0.612, 0.068, 0.058, 0.02, 0, 100], [1, 0.608, 0.062, 0.05, 0.012, 0, 100],
   ];
-  // The three sisters have black hair, brown eyes and the same skin. Arya is buildSister3d; Samyra and Arianna
-  // (her head bigger for her size) are both buildAlice3d, each in her own dress. `blink`: when she blinks, so they don't all at once.
+  // Arya's is swept up into a bun, leaving her neck bare.
+  const ARYA_MANE = [
+    [0.4, 0.667, 0.0771, 0.0771, 0.0771, 0.006, 92], [0.47, 0.658, 0.077, 0.078, 0.076, 0.006, 92],
+    [0.62, 0.644, 0.072, 0.074, 0.06, 0.005, 92], [0.78, 0.631, 0.062, 0.066, 0.04, 0.004, 92],
+    [0.95, 0.622, 0.05, 0.055, 0.025, 0.003, 90], [1, 0.619, 0.044, 0.048, 0.02, 0.002, 90],
+  ];
+  // The three sisters have black hair, brown eyes and the same skin. Arya sat reading is buildSister3d; leading the way, she's
+  // buildAlice3d, as Samyra and Arianna (her head bigger for her size) always are, each in her own dress. `blink`: when she blinks, so they don't all at once.
   const SISTERS = { skin: '#e3ae88', glow: '#4a2a1a', hair: ['#09080c', '#1c1824', '#565066'], iris: '#5a3416' };   // hair: in shadow, mid, catching the light; glow: keeps their faces clear in the shade
   const GIRLS = {
     samyra: { dress: '#4a8ad6', dress2d: ['#93c1f4', '#4a8ad6', '#2a5aa0'], band: '#f4f6ff', mane: ALICE_MANE, head: 1, blink: 0, faces: new Map() },
+    arya: { dress: '#b78fe6', dress2d: ['#e9d9fb', '#b996e6', '#7d5ab0'], band: '#7a4fc0', mane: ARYA_MANE, head: 0.94, bun: true, blink: 900, faces: new Map() },
     arianna: { dress: '#f2a92e', dress2d: ['#ffe08a', '#f2a92e', '#b87414'], band: '#ff5f8a', mane: ARIANNA_MANE, head: 1.24, bunches: true, blink: 1900, faces: new Map() },
   };
 
@@ -11781,7 +11838,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   const santaHats = [];   // Christmas: every girl's hat (the maze's, the fall's and the slide's), shown and hidden together by dressForSeason
-  function buildAlice3d(look = GIRLS.samyra) {
+  function buildAlice3d(look = GIRLS[lead]) {
     const H = ALICE_HEAD, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DEG = Math.PI / 180, mats = [];
     const lerpKeys = (keys, s) => {   // interpolate rows of numbers keyed on their first entry
       const i = Math.max(1, keys.findIndex((k) => k[0] >= s)), a = keys[i - 1], b = keys[i], t = (s - a[0]) / (b[0] - a[0]);
@@ -11927,6 +11984,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       v.set(v.x * k, v.y * k * H.ky, v.z * 2.6);
     });
     put(band.rotateX(0.17), BAND, head, 0, H.y, H.z);
+    if (look.bun) {   // Arya's bun, with a ribbon round it
+      put(tint(new THREE.SphereGeometry(0.037, 14, 10), (v) => 0.55 + 6 * v.y), HAIR, head, 0, H.y + 0.062, H.z - 0.058);
+      put(new THREE.TorusGeometry(0.027, 0.005, 6, 18), BAND, head, 0, H.y + 0.044, H.z - 0.042).rotation.x = 0.85;
+    }
     if (look.bunches) for (const side of [1, -1]) {   // Arianna's bunches, tied with bobbles
       put(tint(new THREE.SphereGeometry(1, 10, 8).scale(0.024, 0.042, 0.024), (v) => 0.45 + 6 * v.y), HAIR, head, side * 0.098, H.y - 0.004, H.z - 0.022).rotation.z = side * 0.3;
       put(new THREE.SphereGeometry(0.0125, 8, 6), BAND, head, side * 0.08, H.y + 0.03, H.z - 0.02);
@@ -11993,7 +12054,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // Alice's older sister in 3D (the opening): sitting on a red-and-white checked picnic blanket in a long lilac dress, her
   // brown hair in a bun, reading a book in her lap. Every few seconds a page of the book turns over, and she breathes
   // gently. `poke` (0..1, when she's tapped) lifts her head to look up from the book.
-  function buildSister3d(kit) {
+  // `left`: nobody there, just the blanket and her book left open on it, the breeze turning its pages (Arya leads the way).
+  function buildSister3d(kit, left = false) {
     const { mat, texture, lathe, tube } = kit;
     const smooth = (x) => {
       const t = Math.min(1, Math.max(0, x));
@@ -12074,6 +12136,12 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const leaf = node(book, 0, 0.0195, 0);   // the page that turns, hinged at the spine
     put(new THREE.PlaneGeometry(0.09, 0.126).rotateX(-Math.PI / 2).translate(0.046, 0, 0), PAGE, leaf).castShadow = false;
 
+    if (left) {
+      sitter.visible = false;
+      group.add(book);
+      book.position.set(0.04, 0.013, 0.05);
+      book.rotation.set(0, -0.35, 0);
+    }
     let look = 0;   // how far her head has come up, eased
     const animate = (now, poke = 0, talk = false) => {
       const breath = Math.sin(now / 900);
@@ -15193,7 +15261,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   };
 
   const MODELS_3D = {
-    sister: buildSister3d, dinah: buildDinah3d, gloves: buildGloves3d, fan: buildFan3d, butterfly: buildButterfly3d,
+    sister: buildSister3d, picnic: (kit) => buildSister3d(kit, true), dinah: buildDinah3d, gloves: buildGloves3d, fan: buildFan3d, butterfly: buildButterfly3d,
     queen: buildQueen3d, cat: buildCat3d, caterpillar: buildCaterpillar3d, teatable: buildTeaTable3d, oak: buildOak3d, bottle: buildBottle3d, dog: buildDog3d, hatter: buildHatter3d, rabbit: buildRabbit3d,
     mushroom: buildMushroom3d, latchgate: buildLatchGate3d, signpost: buildSignpost3d,   // the Tea Party's landing lawn
     paint: buildPaint3d, snack: buildSnack3d, bone: buildBone3d, teacup: buildTeacup3d, watch: buildWatch3d,
@@ -17195,13 +17263,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     scene.add(holder);
     const body = alice.group.children[0], skirt = body.children[1], torso = body.children[0].children[0];
     const arms = [torso.children[1], torso.children[2]], legs = [body.children[2], body.children[3]];   // buildAlice3d's own order of joints
-    const small = buildAlice3d(GIRLS.arianna), smallHolder = new THREE.Group();   // and Arianna, floating down beside her
-    small.group.position.y = -0.375;
-    smallHolder.rotation.order = 'YXZ';
-    smallHolder.scale.setScalar(SCALE * ARIANNA.size);
-    smallHolder.add(small.group);
-    scene.add(smallHolder);
-    const smallBody = small.group.children[0], smallArms = smallBody.children[0].children[0].children;
+    const others = FOLLOWERS[lead].map(({ who, size }, i) => {   // and whoever follows her, floating down on either side
+      const girl = buildAlice3d(GIRLS[who]), at = new THREE.Group();
+      girl.group.position.y = -0.375;
+      at.rotation.order = 'YXZ';
+      at.scale.setScalar(SCALE * size);
+      at.add(girl.group);
+      scene.add(at);
+      return { girl, at, x: i ? 0.4 : -0.42, y: i ? 0.3 : 0.24, z: i ? -0.12 : 0.1, i, arms: girl.group.children[0].children[0].children[0].children };
+    });
     const sky = new THREE.Color('#1c0f08'), light = new THREE.Color('#fff6e6');
     let t0 = -1, aspect = 0, tall = 0;
 
@@ -17227,11 +17297,13 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       holder.position.set(0.05 * Math.sin(sec * 0.6), 0.06 * Math.sin(sec * 1.1), 0);
       alice.face(now, sec < 3 ? 'surprised' : 'happy');
       alice.pose(sec * 0.8, 0.12, now);
-      smallHolder.rotation.set(0.2 * calm * Math.sin(sec * 0.8 + 1), 0.4 - spin * 0.8 * sec, 0.16 * calm * Math.sin(sec * 0.9 + 2), 'YXZ');
-      smallHolder.position.set(-0.42 + 0.04 * Math.sin(sec * 0.7 + 1), 0.24 + 0.07 * Math.sin(sec * 1.2 + 2), 0.1);
-      small.face(now, sec < 2 ? 'surprised' : 'happy');
-      small.pose(sec * 0.9, 0.12, now);
-      for (let i = 0; i < 2; i++) smallArms[1 + i].rotation.set(0.2 * Math.sin(sec * 1.6 + i), 0, (1 - 2 * i) * (1.4 + 0.2 * Math.sin(sec * 2.1 + i)));
+      for (const { girl, at, x, y, z, i: n, arms: hers } of others) {
+        at.rotation.set(0.2 * calm * Math.sin(sec * 0.8 + 1 + 2 * n), 0.4 + 1.2 * n - spin * 0.8 * sec, 0.16 * calm * Math.sin(sec * 0.9 + 2 + n), 'YXZ');
+        at.position.set(x + 0.04 * Math.sin(sec * 0.7 + 1 + n), y + 0.07 * Math.sin(sec * 1.2 + 2 + 2 * n), z);
+        girl.face(now, sec < 2 ? 'surprised' : 'happy');
+        girl.pose(sec * 0.9 + n, 0.12, now);
+        for (let i = 0; i < 2; i++) hers[1 + i].rotation.set(0.2 * Math.sin(sec * 1.6 + i + n), 0, (1 - 2 * i) * (1.4 + 0.2 * Math.sin(sec * 2.1 + i + n)));
+      }
       if (torso) for (let i = 0; i < 2; i++) {
         const s = 1 - 2 * i;
         if (arms[i]) arms[i].rotation.set(0.15 * Math.sin(sec * 1.3 + i), 0, s * (1.15 + 0.12 * Math.sin(sec * 1.7 + i)));
@@ -17441,10 +17513,13 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     alice.group.position.y = -(ALICE_HIP - 0.05);
     holder.rotation.order = 'YXZ';
     holder.add(alice.group);
-    const small = buildAlice3d(GIRLS.arianna);   // and Arianna sat beside her
-    small.group.scale.setScalar(ARIANNA.size);
-    small.group.position.set(0.25, -(ALICE_HIP - 0.05) * ARIANNA.size, 0.04);
-    holder.add(small.group);
+    const others = FOLLOWERS[lead].map(({ who, size }, i) => {   // and whoever follows her, sat on either side
+      const girl = buildAlice3d(GIRLS[who]);
+      girl.group.scale.setScalar(size);
+      girl.group.position.set(i ? -0.27 : 0.27, -(ALICE_HIP - 0.05) * size, 0.04);
+      holder.add(girl.group);
+      return girl;
+    });
     scene.add(holder);
 
     let t0 = -1, last = 0, aspect = 0, cheer = -1e9, lean = 0;
@@ -17466,8 +17541,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       const wheee = smooth(0, 0.15, (now - cheer) / 1000) * (1 - smooth(0.9, 1.3, (now - cheer) / 1000));
       alice.face(now, 'happy', wheee > 0.3);
       alice.pose(0, 0, now, 1, wheee, 1);
-      small.face(now, 'happy', wheee > 0.2);
-      small.pose(0, 0, now, 1, wheee, 1);
+      for (const girl of others) {
+        girl.face(now, 'happy', wheee > 0.2);
+        girl.pose(0, 0, now, 1, wheee, 1);
+      }
       alice.group.rotation.z = (reduce ? 0 : 0.04) * Math.sin(sec * 7);   // bumping along
       // The camera: behind her and a little above, swinging round the bends a moment after her.
       eye.copy(at(p - 0.02, across * 0.4, 1.15));
@@ -17646,14 +17723,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const holder = new THREE.Group(), sleigh = made(buildSleigh3d), kitten = made(buildDinah3d);
     holder.rotation.order = 'YXZ';
     holder.add(sleigh.group);
-    const girls = [[buildAlice3d(), 1, -0.2], [buildAlice3d(GIRLS.arianna), ARIANNA.size, 0.24]].map(([girl, size, x]) => {
+    const after = FOLLOWERS[lead], seats = after.length > 1 ? [0, 0.27, -0.27] : [-0.2, 0.24];   // side by side: three of them, the leader in the middle
+    const girls = [{ who: lead, size: 1 }, ...after].map(({ who, size }, i) => [buildAlice3d(GIRLS[who]), size, seats[i]]).map(([girl, size, x]) => {
       girl.group.scale.setScalar(size);
       girl.group.position.set(x, SLEIGH_SEAT.y + 0.03 - (ALICE_HIP - 0.05) * size, SLEIGH_SEAT.z);
       holder.add(girl.group);
       return girl;
     });
     kitten.group.scale.setScalar(0.5);
-    kitten.group.position.set(-0.2, SLEIGH_SEAT.y + 0.1, SLEIGH_SEAT.z + 0.2);
+    kitten.group.position.set(seats[0], SLEIGH_SEAT.y + 0.1, SLEIGH_SEAT.z + 0.2);
     holder.add(kitten.group);
     scene.add(holder);
     const team = [[2.3, -1], [2.3, 1], [3.5, -1], [3.5, 1]].map(([ahead, s], i) => {
@@ -19286,7 +19364,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       fly.fled = now + 1200;
     } else if (prop) {
       pokes.set(prop.kind, now);
-      speak(prop.kind, pick(TAPPED[prop.kind]), 1800);
+      if (prop.kind === 'picnic') { pop(prop.x, prop.y, '📖'); say(L.PROP_SAYS.picnic); } else speak(prop.kind, pick(TAPPED[prop.kind]), 1800);
       if (prop.kind === 'dinah') pop(prop.x, prop.y, '💗');
     } else if (r && !r.gone && near(rabbitDraw.x, rabbitDraw.y)) pop(rabbitDraw.x, rabbitDraw.y, '⌚');   // he just taps his watch
     else if (spot.x >= hs.x && spot.x < hs.x + hs.w && spot.y >= hs.y && spot.y < hs.y + hs.h) {
@@ -19354,6 +19432,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   // ---------- Input ----------
+  for (const b of el.leads.children) b.addEventListener('click', () => {   // who leads: taken up when a maze starts
+    settings.lead = b.dataset.lead;
+    saveSettings();
+    syncMenu();
+  });
   for (const b of el.levels.children) b.addEventListener('click', () => {   // the level: Start, Resume and the chapters use it
     settings.difficulty = b.dataset.level;
     saveSettings();
