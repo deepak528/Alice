@@ -66,7 +66,7 @@ const api = (url, options = {}) => fetch(`https://api.elevenlabs.io/v1/${url}`, 
     const file = path.join(out, `${name}.mp3`);
     if (fs.existsSync(file)) continue;
     const res = await api(`text-to-speech/${ids[who]}?output_format=mp3_44100_64`, {
-      method: 'POST', body: JSON.stringify({ text: words, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: SPEED[who] || 1 } }),
+      method: 'POST', body: JSON.stringify({ text: L.saidAs(words), model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: SPEED[who] || 1 } }),
     });
     if (!res.ok) throw new Error(`ElevenLabs said ${res.status} to "${words}": ${(await res.text()).slice(0, 200)}`);
     fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));

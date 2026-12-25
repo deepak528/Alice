@@ -598,6 +598,9 @@ const MazeLogic = (() => {
   // says it, then a short code made from the words, so a line that's reworded simply has no recording yet.
   const RECORDED = { narrator: 'Lily', rabbit: 'Gigi', whitequeen: 'Jenny' };   // who has recordings, and in which voice
   const spokenWords = (text) => String(text).replace(/[\p{Extended_Pictographic}\uFE0F“”]/gu, '').replace(/\s+/g, ' ').trim();
+  // How a voice is given those words: Samyra is said suh-MY-ruh, but spelled her own way a device's voice says “Sameera”.
+  // (Only what's said: the captions, bubbles and recordings' names keep her own spelling.)
+  const saidAs = (words) => words.replace(/\bSamyra\b/g, 'Suh-Myra');
   function voiceKey(who, text) {
     let h = 0x811c9dc5;   // (FNV-1a, 32 bits)
     for (const ch of spokenWords(text)) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
@@ -2590,7 +2593,7 @@ const MazeLogic = (() => {
   return {
     isChristmas,
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
-    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
+    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, saidAs, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
     turn, opposite, followCorridor, castRay, followCamera,
   };
 })();
@@ -4488,7 +4491,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (!window.speechSynthesis) return;
     if (clipNow) hush();
     if (speechSynthesis.pending) speechSynthesis.cancel();
-    const [kind, pitch, rate, nth] = VOICES[who] || VOICES.other, line = new SpeechSynthesisUtterance(words), v = pickVoice(kind, nth);
+    const [kind, pitch, rate, nth] = VOICES[who] || VOICES.other, line = new SpeechSynthesisUtterance(L.saidAs(words)), v = pickVoice(kind, nth);
     if (v) line.voice = v;
     line.lang = v ? v.lang : 'en-GB';
     line.pitch = pitch;
