@@ -2613,6 +2613,12 @@ test('200 castle mazes per difficulty walked through: no wrong turns, then Alice
 });
 
 // Recorded voices.
+test('Samyra is said suh-MY-ruh: respelled for the voices only', () => {
+  assert.equal(L.saidAs('Samyra Didi, are we lost? Samyra’s kitten!'), 'Suh-Myra Didi, are we lost? Suh-Myra’s kitten!');
+  assert.equal(L.saidAs('Oh dear! I shall be late!'), 'Oh dear! I shall be late!');
+  assert.equal(L.spokenWords('“Follow me, Samyra!” 🐇'), 'Follow me, Samyra!', 'her own spelling names the recording');
+});
+
 test('recorded voices: a line’s words drop emoji and curly quotes; its recording is named for who says it and the words', () => {
   assert.equal(L.spokenWords('“Hide in the bushes 🌳,   and wait!” ⛓️'), 'Hide in the bushes , and wait!');
   assert.equal(L.spokenWords('🪞'), '');

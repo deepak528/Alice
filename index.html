@@ -616,6 +616,9 @@ const MazeLogic = (() => {
   // says it, then a short code made from the words, so a line that's reworded simply has no recording yet.
   const RECORDED = { narrator: 'Lily', rabbit: 'Gigi', whitequeen: 'Jenny' };   // who has recordings, and in which voice
   const spokenWords = (text) => String(text).replace(/[\p{Extended_Pictographic}\uFE0F“”]/gu, '').replace(/\s+/g, ' ').trim();
+  // How a voice is given those words: Samyra is said suh-MY-ruh, but spelled her own way a device's voice says “Sameera”.
+  // (Only what's said: the captions, bubbles and recordings' names keep her own spelling.)
+  const saidAs = (words) => words.replace(/\bSamyra\b/g, 'Suh-Myra');
   function voiceKey(who, text) {
     let h = 0x811c9dc5;   // (FNV-1a, 32 bits)
     for (const ch of spokenWords(text)) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
@@ -2789,7 +2792,7 @@ const MazeLogic = (() => {
   return {
     isChristmas,
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
-    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
+    LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval, saidAs,
     turn, opposite, followCorridor, castRay, followCamera,
   };
 })();
@@ -4778,7 +4781,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (!window.speechSynthesis) return;
     if (clipNow) hush();
     if (speechSynthesis.pending) speechSynthesis.cancel();
-    const [kind, pitch, rate, nth] = VOICES[who] || VOICES.other, line = new SpeechSynthesisUtterance(words), v = pickVoice(kind, nth);
+    const [kind, pitch, rate, nth] = VOICES[who] || VOICES.other, line = new SpeechSynthesisUtterance(L.saidAs(words)), v = pickVoice(kind, nth);
     if (v) line.voice = v;
     line.lang = v ? v.lang : 'en-GB';
     line.pitch = pitch;
@@ -10742,28 +10745,28 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       const a = Math.PI - (i / 8) * Math.PI * 1.08;
       return [crook + Math.cos(a) * crook, 1 - crook - 0.05 + Math.sin(a) * crook];
     })].map(([x, y]) => new THREE.Vector3(x, y, 0));
-    const caneShape = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 36, 0.05, 8)), uv = caneShape.attributes.uv;
+    const caneShape = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 20, 0.05, 7)), uv = caneShape.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 7);
     const face = (geo, r) => {   // a picture seen face-on, flat across the shape
       const { position: p, uv: at } = geo.attributes;
       for (let i = 0; i < p.count; i++) at.setXY(i, p.getX(i) / (2 * r) + 0.5, p.getY(i) / (2 * r) + 0.5);
       return own(geo);
     };
-    const pop = face(new THREE.SphereGeometry(1, 28, 16).scale(1, 1, 0.24), 1), mint = face(new THREE.SphereGeometry(1, 20, 10).scale(1, 1, 0.32), 1);
-    const ball = (r, x, y, z, sy = 1) => new THREE.SphereGeometry(r, 12, 9).scale(1, sy, 1).translate(x, y, z);
+    const pop = face(new THREE.SphereGeometry(1, 20, 8).rotateX(Math.PI / 2).scale(1, 1, 0.24), 1), mint = face(new THREE.SphereGeometry(1, 16, 6).rotateX(Math.PI / 2).scale(1, 1, 0.32), 1);
+    const ball = (r, x, y, z, sy = 1) => new THREE.SphereGeometry(r, 8, 6).scale(1, sy, 1).translate(x, y, z);
     const painted = mat({ vertexColors: true, roughness: 0.75 });
     const lathe = (rows, segs = 14) => own(new THREE.LatheGeometry(rows.map(([y, r]) => new THREE.Vector2(r, y)), segs));
     const cane = (a, b) => ({ geo: caneShape, mat: mat({ map: stripes(a, b), roughness: 0.3 }) });
     const lolly = (a, b) => ({ geo: pop, mat: mat({ map: swirl(a, b), roughness: 0.25 }) });
     // A fir tree of green icing, tier on tier, sugar on its edges and little sweets for lights.
-    const fir = [[new THREE.CylinderGeometry(0.07, 0.09, 0.3, 8).translate(0, 0.15, 0), CHOCOLATE]];
+    const fir = [[new THREE.CylinderGeometry(0.07, 0.09, 0.3, 6, 1, true).translate(0, 0.15, 0), CHOCOLATE]];
     for (let k = 0; k < 4; k++) {
       const r = 0.5 - k * 0.11, y = 0.25 + k * 0.33;
-      fir.push([new THREE.ConeGeometry(r, 0.52, 14).translate(0, y + 0.26, 0), k % 2 ? '#5fc08a' : '#49ab78']);
-      fir.push([new THREE.TorusGeometry(r * 0.97, 0.028, 5, 18).rotateX(Math.PI / 2).translate(0, y + 0.015, 0), ICING]);
+      fir.push([new THREE.ConeGeometry(r, 0.52, 12).translate(0, y + 0.26, 0), k % 2 ? '#5fc08a' : '#49ab78']);
+      fir.push([new THREE.TorusGeometry(r * 0.97, 0.028, 3, 12).rotateX(Math.PI / 2).translate(0, y + 0.015, 0), ICING]);
       for (let i = 0; i < 6 - k; i++) {
         const a = i / (6 - k) * Math.PI * 2 + k;
-        fir.push([new THREE.SphereGeometry(0.035, 7, 5).translate(Math.cos(a) * r * 0.62, y + 0.24, Math.sin(a) * r * 0.62), ['#ff5a7a', '#ffd23c', '#6ac6ff', '#c78aff'][(i + k) % 4]]);
+        fir.push([new THREE.OctahedronGeometry(0.042).translate(Math.cos(a) * r * 0.62, y + 0.24, Math.sin(a) * r * 0.62), ['#ff5a7a', '#ffd23c', '#6ac6ff', '#c78aff'][(i + k) % 4]]);
       }
     }
     fir.push([new THREE.OctahedronGeometry(0.09).translate(0, 1.78, 0), '#ffd84a']);
@@ -10775,7 +10778,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       hut.push([new THREE.BoxGeometry(0.16, 0.16, 0.03).translate(s * 0.27, 0.36, 0.43), '#ffe9a0'], [new THREE.BoxGeometry(0.2, 0.03, 0.05).translate(s * 0.27, 0.27, 0.44), ICING]);
       for (let i = 0; i < 7; i++) {   // blobs of icing down each side of the gable
         const k = i / 6;
-        hut.push([new THREE.SphereGeometry(0.05, 7, 5).translate(s * 0.55 * k, 1.2 - 0.66 * k, 0.53), i % 2 ? '#ff9ac0' : ICING]);
+        hut.push([new THREE.SphereGeometry(0.05, 6, 4).translate(s * 0.55 * k, 1.2 - 0.66 * k, 0.53), i % 2 ? '#ff9ac0' : ICING]);
       }
     }
     // A scoop of ice cream in an upside-down cone hat, and a twist of candy in its wrapper.
@@ -10804,17 +10807,18 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // Many of each sweet, set down one by one and then drawn together: put(which, x, y, z, size (or [across, up, deep]), turn,
   // colour, lean); done() makes them, one draw for each kind.
-  function candyField(shapes, parent, own) {
+  function candyField(shapes, parent, own, PATCH = 16) {
     const lists = new Map(), look = new THREE.Object3D(), tint = new THREE.Color();
     look.rotation.order = 'YXZ';
     return {
       put(name, x, y, z, size = 1, turn = 0, color = '#ffffff', lean = 0) {
-        if (!lists.has(name)) lists.set(name, []);
-        lists.get(name).push([x, y, z, size, turn, color, lean]);
+        const patch = `${name} ${Math.floor(x / PATCH)} ${Math.floor(z / PATCH)}`;   // a patch of land at a time, so those out of sight needn't be drawn
+        if (!lists.has(patch)) lists.set(patch, []);
+        lists.get(patch).push([x, y, z, size, turn, color, lean]);
       },
       done(shadows = true) {
-        for (const [name, list] of lists) {
-          const { geo, mat } = shapes[name], mesh = own(new THREE.InstancedMesh(geo, mat, list.length));
+        for (const [patch, list] of lists) {
+          const { geo, mat } = shapes[patch.split(' ')[0]], mesh = own(new THREE.InstancedMesh(geo, mat, list.length));
           list.forEach(([x, y, z, size, turn, color, lean], i) => {
             look.position.set(x, y, z);
             look.rotation.set(0, turn, lean);
@@ -10867,7 +10871,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       slab.rotation.x = s * Math.atan2(PEAK - EAVE + 0.28, SIDE + 0.3);
     }
     add(new THREE.BoxGeometry(long - 0.3, 0.05, HALF * 2 + 0.1).translate(0, TOP + 0.02, 0), WARM, false);   // the hall's ceiling
-    const trim = [], blob = (r, x, y, z, color) => trim.push([new THREE.SphereGeometry(r, 9, 7).translate(x, y, z), color]);
+    const trim = [], blob = (r, x, y, z, color) => trim.push([new THREE.SphereGeometry(r, 7, 5).translate(x, y, z), color]);
     for (const x of [x0 - 0.06, x1 + 0.06]) {
       for (const s of [-1, 1]) for (let i = 0; i <= 15; i++) blob(0.13, x - Math.sign(-x) * -0.14, PEAK + 0.16 - (PEAK - EAVE + 0.28) * (i / 15), s * (SIDE + 0.3) * (i / 15), ICING);   // icing down the gable
       for (let i = 0; i <= 14; i++) {   // round the doorway, sweets of every colour
@@ -11208,7 +11212,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const corner = new THREE.Shape(), e = 0.46, q = 0.13;
     corner.moveTo(-e + q, -e);
     for (const [x, y, a] of [[e - q, -e + q, -Math.PI / 2], [e - q, e - q, 0], [-e + q, e - q, Math.PI / 2], [-e + q, -e + q, Math.PI]]) corner.absarc(x, y, q, a, a + Math.PI / 2, false);
-    const slab = own(new THREE.ExtrudeGeometry(corner, { depth: 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2)), at = slab.attributes;
+    const slab = own(new THREE.ExtrudeGeometry(corner, { depth: 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 3 }).rotateX(-Math.PI / 2)), at = slab.attributes;
     for (let i = 0; i < at.uv.count; i++) at.uv.setXY(i, at.position.getX(i) + 0.5, at.position.getZ(i) + 0.5);
     const tiles = [], wafer = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (L.isOpen(game, x, y)) {
@@ -11362,7 +11366,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       else put('drop', jx, -0.02, jz, 0.7 + rnd() * 0.5, turn, color);
     }
     field.done();
-    const hills = candyField(shapes, group, own);   // ice-cream hills all round, far off
+    const hills = candyField(shapes, group, own, 60);   // ice-cream hills all round, far off
     for (let i = 0; i < 34; i++) {
       const a = i / 34 * Math.PI * 2, size = 6 + rnd() * 9, out = 9 + size + rnd() * 14;
       hills.put('scoop', W / 2 + Math.cos(a) * (W / 2 + out), -0.5, H / 2 + Math.sin(a) * (H / 2 + out), [size, size * (0.55 + rnd() * 0.35), size], rnd() * 6, any(['#ffd2e4', '#d6ecff', '#e8d8ff', '#fff4d8', '#d8f4e6']));
