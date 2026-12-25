@@ -49,6 +49,19 @@
     --slot: #fbdce9;
     --accent: #c8245c;
   }
+  body[data-theme="pole"] {   /* the North Pole: a deep blue night, and the northern lights' green */
+    --bg: #101a44;
+    --bg-glow: #2c4a8c;
+    --ink: #eef4ff;
+    --muted: #b4c4ee;
+    --card: #1c2a5e;
+    --line: #42589c;
+    --slot: #293a78;
+    --accent: #7df0c0;
+    --accent-ink: #0e1838;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
   body[data-theme="magic"] {
     --bg: #1a1230;
     --bg-glow: #3a2366;
@@ -205,7 +218,7 @@
   .cast { margin: 10px 0 4px; text-align: center; font-size: 1.5rem; letter-spacing: 6px; }
   .tagline { margin: 0 0 16px; text-align: center; color: var(--muted); }
   /* The Story's chapters: a big card each, reached ones to tap, the rest locked. */
-  .chapters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
+  .chapters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 0 0 14px; }
   .chapter-card {
     position: relative; min-height: 96px; padding: 10px 6px; border-radius: 14px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -234,7 +247,7 @@
   .leads button { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.1rem; }
   .leads img { height: 72px; }
   .note { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
-  .stickers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .stickers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .stickers span {
     display: grid; place-items: center; min-height: 58px; border-radius: 50%; aspect-ratio: 1; margin: 0 auto; font-size: 1.4rem;
     border: 2px dashed var(--line); color: var(--muted);
@@ -386,6 +399,31 @@
   #croquet-swing .power i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #7ccb66, #f0c43c, #e2503a); }
   @keyframes splash { from { transform: translate(-50%, -50%) scale(1.3); } to { transform: translate(-50%, -50%) scale(1); } }
   #riddle-answers button img { width: 56px; height: 56px; object-fit: contain; }
+  /* The North Pole: the trails' shapes at a fork (or the star for the tree) along the bottom, and the toy machine's gears. */
+  #trails { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 6; display: flex; justify-content: center; gap: clamp(20px, 9vw, 110px); pointer-events: none; }
+  #trails:not(:has(:nth-child(3))) { gap: clamp(60px, 24vw, 300px); }   /* two: either side of the sled */
+  #trails button {
+    pointer-events: auto; width: clamp(92px, 13vw, 124px); height: clamp(92px, 13vw, 124px); padding: 14px; border-radius: 50%; border: 4px solid #fff;
+    background: rgba(18, 30, 84, .82); box-shadow: 0 6px 22px rgba(0, 0, 0, .4), 0 0 22px rgba(125, 240, 192, .55); touch-action: manipulation;
+  }
+  #trails button svg { width: 100%; height: 100%; display: block; }
+  #trails.hint .this { animation: beckon .7s ease-in-out infinite alternate; }
+  #trails .star { width: auto; height: auto; display: flex; align-items: center; gap: 14px; padding: 12px 30px 12px 16px; border-radius: 60px; color: #fff; font: 700 1.5rem var(--font-story); animation: beckon .8s ease-in-out infinite alternate; }
+  #trails .star svg { width: 64px; height: 64px; }
+  @keyframes beckon { from { transform: scale(1); } to { transform: scale(1.12); box-shadow: 0 0 0 8px rgba(255, 216, 74, .8), 0 0 40px 14px rgba(255, 216, 74, .7); } }
+  body[data-theme="pole"]:not(:has(#fall.slide:not([hidden]))) #dpad { visibility: hidden; }   /* the sled goes by itself */
+  @media (orientation: portrait) { #teacups.overlay:has(#cups-gears:not([hidden])) { align-items: flex-end; justify-content: center; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); } }   /* below the machine */
+  .gear-row { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 124px; }
+  #gear-pegs { margin: 10px 0 12px; padding: 8px; border-radius: 20px; background: #b8323f; box-shadow: inset 0 0 0 5px #f2c444; }
+  .gear-row button { display: grid; place-items: center; padding: 4px; border: 0; border-radius: 50%; background: none; opacity: 1; }
+  .gear-row button svg { display: block; pointer-events: none; }
+  .gear-row .peg.next { box-shadow: 0 0 0 5px #ffe27a, 0 0 22px 6px rgba(255, 226, 122, .75); }
+  .gear-row .peg.spin svg { animation: turn 2.4s linear infinite; }
+  .gear-row .peg.spin:nth-child(even) svg { animation-direction: reverse; }
+  .gear-row .gear { position: relative; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+  .gear-row .gear:active { z-index: 3; }
+  .gear-row .gear.wrong { animation: spill .4s; }
+  @keyframes turn { to { transform: rotate(360deg); } }
   /* A riddle, the Caterpillar's question and every puzzle card (Pour the tea, Change places, the roses) sit on the right, a
      fifth smaller, over the maze left undimmed, so Alice and whoever's asking stay in view. The mini-map and the arrows step
      aside while one is open. */
@@ -427,6 +465,7 @@
   #fall.slide p { max-width: 34em; font-size: 1rem; }
   #fall.sleigh p { padding: 8px 18px; border-radius: 18px; background: rgba(74, 24, 56, .62); opacity: 1; }   /* readable over all that sugar */
   body:has(#fall.slide:not([hidden])) #dpad { z-index: 10; }   /* the mud slide: the arrows lean Alice */
+  .stickers span.got.pole { background: radial-gradient(circle at 32% 26%, #fff 0 9%, #a9dcff 34%, #4a86e0); border-color: #e6f3ff; }   /* the snow globe */
   @keyframes drift { from { transform: translateY(-14px) rotate(-3deg); } to { transform: translateY(14px) rotate(3deg); } }
   @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 </style>
@@ -451,7 +490,7 @@
       <button id="btn-menu" class="icon-btn" title="Menu (Esc)" aria-label="Menu">☰</button>
     </div>
   </header>
-  <main id="stage"><canvas id="world" aria-hidden="true" hidden></canvas><canvas id="board" aria-label="Maze"></canvas><div id="toast" aria-hidden="true"></div><p id="caption" aria-live="polite" hidden></p></main>
+  <main id="stage"><canvas id="world" aria-hidden="true" hidden></canvas><canvas id="board" aria-label="Maze"></canvas><div id="toast" aria-hidden="true"></div><p id="caption" aria-live="polite" hidden></p><div id="trails" role="group" aria-label="Which way?" hidden></div></main>
   <div id="dpad" aria-label="Move">
     <button data-dir="up" aria-label="Up">▲</button>
     <button data-dir="left" aria-label="Left">◀</button>
@@ -520,6 +559,10 @@
     <div id="cups-sweets" hidden>
       <div id="sweet-row" aria-label="The row of sweets"></div>
       <div id="sweet-picks" class="cup-row" aria-label="The sweets to choose from"></div>
+    </div>
+    <div id="cups-gears" hidden>
+      <div id="gear-pegs" class="gear-row" role="group" aria-label="The toy machine's rings"></div>
+      <div id="gear-tray" class="gear-row" role="group" aria-label="The gears"></div>
     </div>
     <div id="cups-roses" hidden></div>
     <div id="cups-bells" hidden></div>
@@ -618,6 +661,7 @@ const MazeLogic = (() => {
     { id: 'wood', name: 'The Tulgey Wood', icon: '🌲', sticker: '😸' },
     { id: 'board', name: 'The Looking-Glass', icon: '♟️', sticker: '🐱' },
     { id: 'candy', name: 'The Land of Sweets', icon: '🍭', sticker: '🛷' },
+    { id: 'pole', name: 'The North Pole', icon: '❄️', sticker: '☃️' },
   ];
 
   // Recorded voices (the storyteller's and the White Rabbit's lines, made once by tools/make-voices.js and kept in
@@ -1321,11 +1365,12 @@ const MazeLogic = (() => {
   // just past him. There are no tools there: each friend asks Alice a riddle instead, and nobody can hurt her.
   // chase: Follow the White Rabbit, where she follows the White Rabbit to his hole under the old oak (no creatures, no tools).
   // wood: the Tulgey Wood, where she looks for the Cheshire Cat (see WOOD).
-  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false, lead = 'samyra', soldiers = SNEAK.soldiers } = {}) {
+  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false, pole = false, lead = 'samyra', soldiers = SNEAK.soldiers } = {}) {
     if (wood) return createWood(seed, difficulty, fog, soldiers);
     if (board) return createBoard(seed, difficulty);
     if (castle) return createCastle(seed, difficulty);
     if (candy) return createCandy(seed, difficulty);
+    if (pole) return createPole(seed, difficulty);
     const cfg = chase ? { ...DIFFICULTY[difficulty], creatures: 0, wanderers: 0, hearts: null, tickMs: RABBIT_HOP_MS }
       : story ? { ...DIFFICULTY[difficulty], hearts: null, pool: TEA.friends, always: TEA.always, creatures: TEA.riddlers }
         : DIFFICULTY[difficulty];
@@ -1994,6 +2039,79 @@ const MazeLogic = (() => {
     return [{ type: 'rowDone' }, { type: 'sweetDoorOpens', text: 'The gingerbread door swings open! Walk right through the house.' }];
   }
 
+  // The North Pole: a ride on a dog sled, then Santa's workshop. At each fork in the trail the northern lights draw a shape
+  // (`sky`) in the sky, and only one of the `ways` on is marked with it: the wrong one just goes round in a ring, back to
+  // the same fork. In the workshop the toy machine has lost its gears: each goes on the peg of its own size (0 the
+  // smallest). Then the star goes on the tree. Nobody can get lost, or lose. [ways: how many trails at each fork]
+  const POLE = {
+    shapes: ['star', 'moon', 'snowflake', 'heart', 'tree', 'bell'],
+    ways: { easy: [2, 2, 3], medium: [2, 3, 3, 3], hard: [3, 3, 3, 3, 3, 3] },
+    gears: { easy: 3, medium: 4, hard: 5 },
+  };
+
+  function createPole(seed, difficulty) {
+    const rng = makeRng(seed), forks = [], n = POLE.gears[difficulty], width = 16, height = 10, start = { x: 7, y: 6 };
+    for (const ways of POLE.ways[difficulty]) {   // never the same shape in the sky twice running, nor three of the same turn
+      const last = forks[forks.length - 1], before = forks[forks.length - 2];
+      const sky = pickOne(POLE.shapes.filter((s) => !last || s !== last.sky), rng);
+      const turnOf = (f) => (f.ways.length === 2 && f.right === 1 ? 2 : f.right), used = last && before && turnOf(last) === turnOf(before) ? turnOf(last) : -1;
+      const right = pickOne(Array.from({ length: ways }, (_, i) => i).filter((i) => (ways === 2 && i === 1 ? 2 : i) !== used), rng);
+      const others = shuffle(POLE.shapes.filter((s) => s !== sky), rng);
+      forks.push({ sky, right, ways: Array.from({ length: ways }, (_, i) => (i === right ? sky : others.pop())) });
+    }
+    const sizes = Array.from({ length: n }, (_, i) => i);
+    const grid = new Uint8Array(width * height).fill(1);   // (no maze here: only somewhere for her to be)
+    grid[start.y * width + start.x] = 0;
+    return {
+      seed, difficulty, cfg: { ...DIFFICULTY[difficulty], creatures: 0, wanderers: 0, hearts: null }, width, height, grid,
+      start, exit: { ...start }, mainPath: [start], items: [], caterpillar: null, small: false, creatures: [], chase: false,
+      bottle: null, riddle: null, garden: null, flowers: [], treats: [], prints: [], rabbit: null, tea: false, wood: false,
+      room: null, table: null, seat: null, greeted: false, seated: false, key: true, roses: [], bonus: false, asking: null, lost: 0,
+      board: null, castle: null, candy: null, props: [],
+      pole: { part: 'sled', forks, at: 0, misses: 0, pegs: shuffle([...sizes], rng), tray: shuffle([...sizes], rng), placed: sizes.map(() => false) },
+      guards: [], hearts: null, alice: { ...start }, inventory: [], used: [],
+      steps: 0, fog: false, seen: new Uint8Array(width * height).fill(1), status: 'playing', invuln: 0, ticks: 0,
+    };
+  }
+
+  // The child picks a trail at the fork: `way` counts from the left. The last fork's leads to the workshop.
+  function poleTrail(state, way) {
+    const p = state.pole, fork = p && p.part === 'sled' && p.forks[p.at];
+    if (!fork || !(way in fork.ways)) return [];
+    state.steps++;
+    if (way !== fork.right) {
+      p.misses++;
+      return [{ type: 'wrongTrail', fork: p.at, way, shape: fork.ways[way] }];
+    }
+    p.at++;
+    p.misses = 0;
+    if (p.at === p.forks.length) p.part = 'workshop';
+    return [{ type: 'rightTrail', fork: p.at - 1, way, shape: fork.sky, last: p.part === 'workshop' }];
+  }
+
+  // A gear (its size) put on a peg of the toy machine: it fits only its own. With every one on, the machine starts.
+  function poleGear(state, size, peg) {
+    const p = state.pole;
+    if (!p || p.part !== 'workshop' || !(peg in p.pegs) || !p.pegs.includes(size) || p.placed[peg] || p.placed[p.pegs.indexOf(size)]) return [];
+    state.steps++;
+    if (p.pegs[peg] !== size) return [{ type: 'gearWrong', size, peg, tooBig: size > p.pegs[peg] }];
+    p.placed[peg] = true;
+    const events = [{ type: 'gearFits', size, peg }];
+    if (p.placed.every(Boolean)) {
+      p.part = 'tree';
+      events.push({ type: 'machineOn' });
+    }
+    return events;
+  }
+
+  // The star on top of Santa's tree: the chapter's end.
+  function poleStar(state) {
+    if (!state.pole || state.pole.part !== 'tree') return [];
+    state.pole.part = 'done';
+    state.status = 'won';
+    return [{ type: 'starOn' }];
+  }
+
   const asleep = (state) => state.guards.filter((g) => g.sleep > 0).length;
 
   // Alice walks on the chessboard: into a guard (a lullaby, if he's awake), the kitten's pikes (shut until all three
@@ -2565,7 +2683,7 @@ const MazeLogic = (() => {
 
   function move(state, dir) {
     const events = [];
-    if (state.status !== 'playing' || state.riddle || state.seated || state.asking) return events;   // no walking off while asked something, or from the table
+    if (state.status !== 'playing' || state.riddle || state.seated || state.asking || state.pole) return events;   // no walking off while asked something, or from the table; nor at the North Pole, where the sled takes her
     if (state.sneak && state.sneak.chained > 0) {   // chained up: not a step till the padlock breaks loose
       events.push({ type: 'chained', text: 'The chain rattles, but the padlock holds. Wait for it to break loose!' });
       return events;
@@ -2811,7 +2929,7 @@ const MazeLogic = (() => {
   return {
     isChristmas,
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
-    LEADS, told, LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval, saidAs,
+    POLE, poleTrail, poleGear, poleStar, LEADS, told, LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval, saidAs,
     turn, opposite, followCorridor, castRay, followCamera,
   };
 })();
@@ -2857,6 +2975,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     candy: {   // the Land of Sweets: iced biscuit through pink sugar
       floor: '#fff3dc', floorAlt: '#ffd9e8', wall: '#f7a8c8', wallEdge: '#e07aa6', wallDark: '#b8527e',
       leaf: '#ffd0e2', fog: [70, 30, 60],
+    },
+    pole: {   // the North Pole: snow by night
+      floor: '#dfe9ff', floorAlt: '#d2dffb', wall: '#8aa4dc', wallEdge: '#5a76b8', wallDark: '#33508f',
+      leaf: '#f2f7ff', fog: [16, 26, 68],
     },
   };
   const WALL_LIFT = 0.28;   // three-quarter view: how far a hedge's front face drops into the tile below
@@ -3003,6 +3125,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     wood: ['#8a6ad8', '#5ab8c8', '#c08ae8', '#4a7ad0'],   // pale glowing blues and violets in the gloom
     board: ['#d8203a', '#ffffff', '#f0c840', '#ffffff'],   // red and white, like the pieces
     candy: ['#ff7aa8', '#ffffff'],
+    pole: ['#ffffff', '#a8e6ff'],
   };
   const BOB_HEIGHT = 0.018;   // head-bob: how far Alice's eyes rise mid-step, in tiles
   const CALM_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;   // no head-bob for those who asked
@@ -3057,6 +3180,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       sun: { color: '#fff0dc', power: 2.5, az: (Math.PI * 3) / 4, el: 0.8 }, sky: '#e8e4ff', ground: '#f0b8cc', ambient: 1.7,
       path: ['#fbe6ee', '#f0c8d8', '#ffffff'], haze: '#ffd6e8',
     },
+    pole: {   // the North Pole: a clear night (its scene has a sky of its own: see poleScene)
+      top: '#070b2c', horizon: '#33508f', moon: '#fff6d8', stars: 1,
+      sun: { color: '#cdd9ff', power: 2.1, az: -Math.PI / 4, el: 0.8 }, sky: '#9fb4ff', ground: '#6a7cc0', ambient: 1.7,
+      path: ['#e6eeff', '#c6d6ff', '#ffffff'], haze: '#33508f',
+    },
   };
   // Stars at fixed compass directions (azimuth) and heights, so turning feels like turning. Heights are shares of
   // SKY_RISE (radians), as only a sliver of sky shows over the hedges.
@@ -3067,7 +3195,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const SKY_RISE = 0.4;
   // Maps: Home and Wonderland (where the maze leads), and The Story: Follow the White Rabbit at home, the fall down the rabbit
   // hole, then the Tea Party in the Queen's rose garden. The Story always starts from the beginning.
-  const destinationOf = (map, step = 'bunny') => ({ magic: 'magic', story: { tea: 'garden', wood: 'wood', board: 'board', candy: 'candy' }[step] || 'home' }[map] || 'home');
+  const destinationOf = (map, step = 'bunny') => ({ magic: 'magic', story: { tea: 'garden', wood: 'wood', board: 'board', candy: 'candy', pole: 'pole' }[step] || 'home' }[map] || 'home');
   const KEY_DIRS = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     w: 'up', s: 'down', a: 'left', d: 'right',
@@ -3076,7 +3204,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const SETTINGS_KEY = 'alice-in-mazeland:settings';
   const CHAPTERS_KEY = 'alice-in-mazeland:chapters';   // the story's chapters reached on this device
   const STICKERS_KEY = 'alice-in-mazeland:stickers';   // the chapters' stickers given on this device
-  const DEBUG_STEPS = ['wood', 'board', 'castle', 'candy'];   // ?debug&step=…: straight there
+  const DEBUG_STEPS = ['wood', 'board', 'castle', 'candy', 'pole'];   // ?debug&step=…: straight there
   // Who leads this maze (in the code she's still `alice`, whoever she is): the menu's choice, taken up as each maze starts.
   let lead = 'samyra';
   const told = (text) => L.told(text, lead);   // a line, as it is with her leading (once only: just before it's shown or said)
@@ -3120,7 +3248,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     cakeOn: $('#cake-on'), cakeToppings: $('#cake-toppings'), cupsRoses: $('#cups-roses'), cupsClose: $('#cups-close'),
     cupsBells: $('#cups-bells'), cupsReplay: $('#cups-replay'), cupsCroquet: $('#cups-croquet'), croquetLawn: $('#cups-croquet canvas'),
     croquetLeft: $('#croquet-left'), croquetRight: $('#croquet-right'), croquetSwing: $('#croquet-swing'), croquetPower: $('#croquet-swing .power i'),
-    cupsPour: $('#cups-pour'), pourCups: $('#pour-cups'), pourPot: $('#pour-pot'), cupsPresent: $('#cups-present'), presentBox: $('#present-box'), cupsFish: $('#cups-fish'), cupsSweets: $('#cups-sweets'), sweetRow: $('#sweet-row'), sweetPicks: $('#sweet-picks'), fishCrumbs: $('#fish-crumbs'),
+    cupsPour: $('#cups-pour'), pourCups: $('#pour-cups'), pourPot: $('#pour-pot'), cupsPresent: $('#cups-present'), presentBox: $('#present-box'), cupsFish: $('#cups-fish'), cupsSweets: $('#cups-sweets'), cupsGears: $('#cups-gears'), gearPegs: $('#gear-pegs'), gearTray: $('#gear-tray'), trails: $('#trails'), sweetRow: $('#sweet-row'), sweetPicks: $('#sweet-picks'), fishCrumbs: $('#fish-crumbs'),
     stickers: $('#stickers'),
     end: $('#end'), endIcon: $('#end-icon'), endTitle: $('#end-title'), endText: $('#end-text'),
     btnAgain: $('#btn-again'), btnEndMenu: $('#btn-end-menu'), btnReplay: $('#btn-replay'),
@@ -3211,8 +3339,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function loadReached() {
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(CHAPTERS_KEY) || '[]'); } catch { /* unreadable: only Chapter 1 */ }
-    // (Whoever found the kitten before there was a Land of Sweets may go straight to it.)
-    return L.chaptersReached(saved, stickers.includes('board') ? 'candy' : undefined);
+    // (Whoever found the kitten before there was a Land of Sweets may go straight to it; and on to the North Pole, whoever
+    // had flown home from there.)
+    return L.chaptersReached(L.chaptersReached(saved, stickers.includes('board') ? 'candy' : undefined), stickers.includes('candy') ? 'pole' : undefined);
   }
 
   function loadStickers() {
@@ -3260,7 +3389,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.stickers.replaceChildren(...L.CHAPTERS.map((c, i) => {
       const got = stickers.includes(c.id);
       return Object.assign(document.createElement('span'), {
-        className: got ? 'got' : '', textContent: got ? c.sticker : '?', title: `Chapter ${i + 1}: ${c.name}`,
+        className: got ? `got ${c.id}` : '', textContent: got ? c.sticker : '?', title: `Chapter ${i + 1}: ${c.name}`,
       });
     }));
     el.stickers.setAttribute('aria-label', `${stickers.length} of ${L.CHAPTERS.length} stickers`);
@@ -3333,8 +3462,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (theme !== settings.destination) { settings.destination = theme; document.body.dataset.theme = theme; }
     dressForSeason();
     lead = who;
-    game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle, candy: storyStep === 'candy', lead });
+    game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle, candy: storyStep === 'candy', pole: storyStep === 'pole', lead });
     stopFall();
+    startPole();
     aliceDraw = { ...game.alice };
     followers = [];
     feeling.until = 0;
@@ -3414,6 +3544,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       say('Dinah trots off into a hedge maze, leading the way. Follow the kitten!');
       return;
     }
+    if (game.pole) { poleOpening(); return; }   // Santa's welcome; then away goes the sled
     if (game.candy) {   // the storyteller sets the scene (a tap skips it); then off along the sugar path
       setFacing('right', false);
       say('Samyra lands in a land made all of sweets… (tap, Space or Enter to skip)');
@@ -3540,7 +3671,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const CANDY_TALK = [
     [0, () => caption('🍭 The Land of Sweets', 1800, true)],
     [2000, () => caption('When the spinning stopped, [Samyra|Arya, Samyra], Arianna and Kitty were in a land made all of sweets!', 5800, true)],
-    [8000, () => caption('Kitty trotted off along the sugar path. Somewhere at the end of it, someone was waiting to take them home…', 6600, true)],
+    [8000, () => caption('Kitty trotted off along the sugar path. Somewhere at the end of it, someone was waiting for them…', 6600, true)],
     [14800, () => endWoodIntro()],
   ];
   function boardBegins(done) {
@@ -3812,8 +3943,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
   }
 
-  // Home from the Land of Sweets: the dream's end, from where the feast left off (all white), to waking up on the picnic
-  // blanket. It plays in the castle's yard, whose scene has home in it; the steps and the time are the candy walk's.
+  // Home from the North Pole: the dream's end, from where the feast left off (all white), to waking up on the picnic
+  // blanket. It plays in the castle's yard, whose scene has home in it; the steps and the time are the North Pole's.
   function wakeUp() {
     const { steps, seed } = game, began = startedAt, now = performance.now();
     newGame(seed, 'castle', lead);   // (the same girl wakes up, whatever the menu says now)
@@ -3926,7 +4057,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     releaseAll();
     el.cupsTitle.textContent = title;
     el.cupsText.textContent = told(text);
-    el.cupsCake.hidden = el.cupsRoses.hidden = el.cupsClose.hidden = el.cupsBells.hidden = el.cupsReplay.hidden = el.cupsCroquet.hidden = el.cupsPour.hidden = el.cupsPresent.hidden = el.cupsFish.hidden = el.cupsSweets.hidden = true;
+    el.cupsCake.hidden = el.cupsRoses.hidden = el.cupsClose.hidden = el.cupsBells.hidden = el.cupsReplay.hidden = el.cupsCroquet.hidden = el.cupsPour.hidden = el.cupsPresent.hidden = el.cupsFish.hidden = el.cupsSweets.hidden = el.cupsGears.hidden = true;
     el.cups.hidden = false;
     if (tea) tea.waiting = true;
   }
@@ -4747,7 +4878,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     narrator: ['f', 1.1, 0.85], rabbit: ['m', 1.75, 0.8], alice: ['f', 1.4, 1], samyra: ['f', 1.4, 1], arianna: ['f', 1.85, 0.95], sister: ['f', 1.3, 0.95, 1], queen: ['f', 0.9, 0.95], whitequeen: ['f', 0.95, 0.9],
     knight: ['m', 0.9, 0.95], bishop: ['m', 0.8, 0.85, 1], rook: ['m', 0.6, 0.8],   // the Looking-Glass's chess pieces
     hatter: ['m', 1.2, 1.1], marchhare: ['m', 1.55, 1.15], dormouse: ['f', 1.7, 0.8], caterpillar: ['m', 0.6, 0.7],
-    snowman: ['m', 1.3, 0.9], gingergirl: ['f', 1.6, 0.95], gingerboy: ['m', 1.6, 0.95], santa: ['m', 0.7, 0.85],   // the Land of Sweets
+    snowman: ['m', 1.3, 0.9], gingergirl: ['f', 1.6, 0.95], gingerboy: ['m', 1.6, 0.95], santa: ['m', 0.7, 0.85], elf: ['f', 1.7, 1],   // the Land of Sweets, and the North Pole
     grin: ['m', 0.95, 0.85], door: ['f', 1, 0.8], dog: ['m', 0.8, 1], soldier: ['m', 0.8, 1.2], other: ['f', 1.3, 1],
   };
   const FEMALE = /kate|serena|martha|stephanie|libby|sonia|maisie|hazel|susan|samantha|karen|moira|tessa|zira|jenny|aria|ava|emma|female/i;
@@ -4934,11 +5065,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const GATE_CARD_MS = 4000;
   // A card between chapters: through the Tea Party's garden gate into the Tulgey Wood, or through the Wood's portal
   // (a looking-glass) onto the chessboard.
-  const GATES = { wood: ['🌲', 'Through the garden gate…'], board: ['🪞', 'Through the looking-glass…'], castle: ['🏰', 'Into the hedge maze, after Kitty…'], candy: ['🍭', 'Round and round… into a land of sweets!'], home: ['🛷', 'Home through the clouds, in Santa’s sleigh…'] };
+  const GATES = { wood: ['🌲', 'Through the garden gate…'], board: ['🪞', 'Through the looking-glass…'], castle: ['🏰', 'Into the hedge maze, after Kitty…'], candy: ['🍭', 'Round and round… into a land of sweets!'], pole: ['🛷', 'Up through the clouds, all the way to the North Pole…'], home: ['🛷', 'Home through the clouds, in Santa’s sleigh…'] };
   function startGate(next = 'wood') {
     releaseAll();
     if (next === 'wood' && is3d() && world) { startSlide(); return; }   // in 3D: down the mud slide instead
-    if (next === 'home' && is3d() && world) { startSleigh(); return; }   // in 3D: a ride in Santa's sleigh
+    if ((next === 'pole' || next === 'home') && is3d() && world) { startSleigh(next); return; }   // in 3D: a ride in Santa's sleigh
     fall = { at: performance.now(), scene: null, next };
     el.fall.classList.add('card-view');
     el.fallIcon.textContent = GATES[next][0];
@@ -4967,19 +5098,27 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     el.fall.hidden = false;
   }
 
-  // Home from the Land of Sweets in 3D: Santa's sleigh (see L.SLEIGH), steered like the mud slide.
-  const SLEIGH_RIDE = {
-    track: L.SLEIGH, hint: 'Hold ◀ or ▶ (or either side of the screen) to steer the sleigh and catch the sweets!', icon: '🍬',
-    tell: () => narrate('Over the lollipops and through the clouds they flew, all the way home…'),
+  // Santa's sleigh in 3D (see L.SLEIGH), steered like the mud slide: from the Land of Sweets to the North Pole, catching
+  // sweets, and at the end from there home, catching stars.
+  const SLEIGH_RIDES = {
+    pole: {
+      track: L.SLEIGH, hint: 'Hold ◀ or ▶ (or either side of the screen) to steer the sleigh and catch the sweets!', icon: '🍬',
+      tell: () => narrate('Over the lollipops and through the clouds they flew, all the way to the North Pole…'),
+    },
+    home: {
+      track: L.SLEIGH, hint: 'Hold ◀ or ▶ (or either side of the screen) to steer the sleigh and catch the stars!', icon: '⭐',
+      tell: () => narrate('Under the northern lights they flew, over the snow, all the way home…'),
+    },
   };
-  function startSleigh() {
+  function startSleigh(to) {
     const ride = L.slideGame();
-    fall = { at: performance.now(), next: 'home', slide: { ...SLEIGH_RIDE, ride, hold: 0, last: 0, said: false }, scene: sleighScene(ride), sound: sleighSound(L.SLEIGH.ms / 1000) };
+    dropPole();
+    fall = { at: performance.now(), next: to, slide: { ...SLEIGH_RIDES[to], ride, hold: 0, last: 0, said: false }, scene: sleighScene(ride, to), sound: sleighSound(L.SLEIGH.ms / 1000) };
     el.fall.classList.remove('card-view');
     el.fall.classList.add('slide', 'sleigh');
     el.fallIcon.hidden = true;
     el.fallTitle.textContent = 'Up, up and away in Santa’s sleigh!';
-    say('Hold tight! Santa’s sleigh flies up over the Land of Sweets…');
+    say(to === 'pole' ? 'Hold tight! Santa’s sleigh flies up over the Land of Sweets…' : 'Hold tight! Santa’s sleigh flies up over the North Pole…');
     slideCount();
     $('#fall-skip').hidden = false;
     el.fall.hidden = false;
@@ -5238,8 +5377,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     (el.btnResume.hidden ? el.btnStart : el.btnResume).focus();
   }
 
-  // The part of the story being played, to start it afresh: waking up at home belongs to the Land of Sweets.
-  const partNow = () => (game.waking ? 'candy' : game.castle ? 'castle' : storyStep);
+  // The part of the story being played, to start it afresh: waking up at home belongs to the North Pole.
+  const partNow = () => (game.waking ? 'pole' : game.castle ? 'castle' : storyStep);
   function resume() {
     if (game.difficulty !== settings.difficulty) { startChapter(partNow()); return; }   // a new level: this chapter afresh
     el.menu.hidden = true;
@@ -5312,7 +5451,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (endKind === 'won' && game.castle) {   // the Looking-Glass: Alice wakes up at home, the end of The Story
       el.endIcon.textContent = '🐱💤';
       el.endTitle.textContent = 'What a curious dream!';
-      el.endText.textContent = told(`Samyra followed the White Rabbit, took tea with the Hatter, found the Cheshire Cat, crossed the Looking-Glass to the White Queen’s feast, and flew home from the Land of Sweets in Santa’s sleigh… or was it all a dream? THE END. (${stats})`);
+      el.endText.textContent = told(`Samyra followed the White Rabbit, took tea with the Hatter, found the Cheshire Cat, crossed the Looking-Glass to the White Queen’s feast, walked through the Land of Sweets, mended Santa’s toy machine at the North Pole, and flew home in his sleigh… or was it all a dream? THE END. (${stats})`);
       el.btnAgain.textContent = 'Play again from the start';
     } else if (endKind === 'woodWon') {   // the Tulgey Wood: the Cat found; on through the portal, or play it again
       el.endIcon.textContent = '😸✨';
@@ -5392,6 +5531,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // In 3D, ← and → turn once per press instead of walking, and ↑ follows the corridor round single bends.
   function press(dir) {
     if (slideLean(dir, true)) return;
+    if (game && game.pole) { poleKey(dir); return; }
     if (intro || pulling || welcome) return;   // not until the Rabbit has said "Follow me", nor while the rabbit hole pulls her in (nor while he welcomes her)
     if (is3d() && (dir === 'left' || dir === 'right')) { turnCamera(dir); return; }
     if (held.includes(dir)) return;
@@ -5556,7 +5696,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
             setTimeout(() => { if (game === from) startGate('board'); }, 1400);
             break;
           }
-          if (game.candy) {   // Santa's sleigh: a sticker, a word from Santa, and they fly home
+          if (game.candy) {   // Santa's sleigh: a sticker, a word from Santa, and they fly to the North Pole
             releaseAll();
             say('Santa’s sleigh! Climb in, [Samyra|Arya, Samyra], Arianna and Kitty!');
             chapterSticker('candy', 'A sleigh sticker for your book!');
@@ -5567,8 +5707,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
               speak('santa', found ? `Ho ho ho! Hello, Samyra! ${found === 1 ? 'A candy cane' : `${found} candy canes`} for my reindeer? How kind!` : 'Ho ho ho! Hello, Samyra! What a long way you have walked!', 4600, true);
               afterSaid(4600, () => {
                 if (game !== from) return;
-                speak('santa', 'Hop in, all of you, and I will fly you home!', 3000, true);
-                afterSaid(3000, () => { if (game === from) startGate('home'); });
+                speak('santa', 'Hop in, all of you! Would you like to see where I live?', 3400, true);
+                afterSaid(3400, () => { if (game === from) startGate('pole'); });
               });
             });
             break;
@@ -5640,6 +5780,23 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
           setTimeout(() => { if (game === from) startGate('castle'); }, 3000);
           break;
         }
+        case 'wrongTrail': {   // off round the ring, and back to the fork
+          const loop = pole.track.loops[ev.fork][ev.way];
+          Object.assign(pole, { route: loop.route, loop });
+          sfx('wobble');
+          say('Wheee! This trail goes round in a ring, all the way back. Let’s look at the sky again!');
+          narrate('Wheee! Round and round we go, and back again!');
+          poleMode('ride');
+          break;
+        }
+        case 'rightTrail':
+          sfx('clear');
+          say(ev.last ? 'That’s the one! Santa’s workshop is just ahead!' : 'That’s the one! On we go!');
+          banner(ev.last ? '🎅 Nearly there!' : '✨ That’s the way!');
+          poleMode('ride');
+          renderHud();
+          break;
+        case 'starOn': releaseAll(); sfx('clear'); say('Up, up, up she floats, to the very top of the tree…'); narrate('Up, up, up she floated, to the very top of the tree…'); poleMode('star'); break;
         case 'candyCane': sfx('pickup'); say(ev.text); banner(`🍬 ${ev.found} of ${ev.all}`); pop(game.alice.x, game.alice.y, '✨'); renderHud(); break;
         case 'candyBump': sfx('blocked'); say(ev.text); speak(ev.friend, L.CANDY_FRIENDS[ev.friend].bump, 1800); pokes.set(ev.friend, now); break;
         case 'candyFriend': {   // someone beside the way says hello (once whoever's speaking has finished)
@@ -5752,6 +5909,471 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     renderHud();
   }
 
+  // ---------- The North Pole (see L.POLE) ----------
+  // The chapter has no maze to walk: the sled runs along its trail by itself, stops at each fork, and the child picks a
+  // trail (the buttons, the arrows, or a tap on its arch). `pole` is the show: where the sled is, and what's happening.
+  // Its own clock stands still while the menu is up.
+  const POLE_SHAPES = {   // a shape's name as it's said, its colour, and its outline (about 2 across, round the middle)
+    star: ['a star', '#ffd84a', Array.from({ length: 10 }, (_, i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? 0.44 : 1), Math.cos((i * Math.PI) / 5) * (i % 2 ? 0.44 : 1)])],
+    moon: ['a moon', '#c9d6ff', [
+      ...Array.from({ length: 25 }, (_, i) => 57.8 + (i / 24) * 244.4).map((a) => [Math.cos((a * Math.PI) / 180) + 0.2, Math.sin((a * Math.PI) / 180)]),
+      ...Array.from({ length: 19 }, (_, i) => 275.6 - ((i + 1) / 20) * 191.2).map((a) => [0.65 + 0.85 * Math.cos((a * Math.PI) / 180), 0.85 * Math.sin((a * Math.PI) / 180)]),
+    ]],
+    snowflake: ['a snowflake', '#6fe3ff', Array.from({ length: 6 }, (_, k) => (k * Math.PI) / 3 + Math.PI / 2).flatMap((a) => [
+      [0.16, -0.09], [0.4, -0.09], [0.6, -0.31], [0.71, -0.21], [0.6, -0.09], [1, -0.09], [1, 0.09], [0.6, 0.09], [0.71, 0.21], [0.6, 0.31], [0.4, 0.09], [0.16, 0.09],
+    ].map(([r, b]) => [r * Math.cos(a) - b * Math.sin(a), r * Math.sin(a) + b * Math.cos(a)]))],
+    heart: ['a heart', '#ff6fa8', Array.from({ length: 32 }, (_, i) => (i / 32) * Math.PI * 2).map((t) => [
+      0.98 * Math.sin(t) ** 3, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.5 + 0.12])],
+    tree: ['a tree', '#6fe08a', [[0, 1], [0.45, 0.4], [0.25, 0.4], [0.62, -0.15], [0.35, -0.15], [0.8, -0.7], [0.16, -0.7], [0.16, -1], [-0.16, -1], [-0.16, -0.7], [-0.8, -0.7], [-0.35, -0.15], [-0.62, -0.15], [-0.25, 0.4], [-0.45, 0.4]]],
+    bell: ['a bell', '#ffb04a', [[0, 1], [0.15, 0.95], [0.2, 0.8], [0.45, 0.6], [0.54, 0.2], [0.6, -0.3], [0.85, -0.55], [0.85, -0.72], [0.22, -0.72], [0.14, -0.94], [0, -1], [-0.14, -0.94], [-0.22, -0.72], [-0.85, -0.72], [-0.85, -0.55], [-0.6, -0.3], [-0.54, 0.2], [-0.45, 0.6], [-0.2, 0.8], [-0.15, 0.95]]],
+  };
+  const SKY_TINT = '#8dffd0';   // the northern lights' own green (on Hard they draw in it, so only the shape tells)
+  const poleSvg = (shape) => `<svg viewBox="-1.2 -1.2 2.4 2.4" aria-hidden="true"><path d="M${POLE_SHAPES[shape][2].map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L')}Z" fill="${POLE_SHAPES[shape][1]}" stroke="#fff" stroke-width=".09" stroke-linejoin="round"/></svg>`;
+
+  // The trail, in tiles from where the sled sets off (heading for -z): `main`, the right way all along, a point every half
+  // tile; and for each fork its `loops`, the way round each wrong trail and back to the same fork.
+  const SLED = { step: 0.5, leg: 72, run: 26, halt: 6, last: 58, pace: 7.5, ring: 13 };
+  function poleTrack(forks) {
+    const { step, leg, run } = SLED, main = [], stops = [], loops = [], ease = (a, b, x) => smooth01((x - a) / (b - a));
+    const angleOf = (n, i) => (n === 2 ? [-0.72, 0.72] : [-0.8, 0, 0.8])[i];
+    const go = (from, long, heading, out) => {
+      let { x, z } = from;
+      for (let d = step; d <= long + 1e-6; d += step) {
+        const h = heading(d);
+        out.push({ x: x += Math.sin(h) * step, z: z -= Math.cos(h) * step });
+      }
+    };
+    main.push({ x: 0, z: 14 });
+    go(main[0], 14 + 46, (d) => 0.32 * Math.sin((d - 14) * 0.18) * ease(14, 20, d) * (1 - ease(30, 38, d)), main);
+    forks.forEach((fork, k) => {
+      const at = main.length - 1, f = main[at], side = fork.right === 0 ? 1 : -1, last = k === forks.length - 1;
+      stops.push(at * step);
+      loops.push(fork.ways.map((_, i) => {
+        if (i === fork.right) return null;
+        const a = angleOf(fork.ways.length, i), s = Math.sign(a) || side, begin = [];
+        go(f, 10, (d) => a * ease(0, 4, d), begin);
+        const back = a ? 18 : 24, to = a   // [across, ahead] of the fork: out and round, coming in behind it to join the trail again
+          ? [[11.5, 11.5], [16.5, 8], [18, 0], [15.5, -12], [9, -21], [2.6, -21.5]]
+          : [[1.5, 18], [8, 25], [18, 25], [25.5, 16], [26.5, 0], [23, -16], [13, -30], [3.4, -31]];
+        const curve = new CurveThrough([...begin.filter((_, j) => j % 4 === 3).map((p) => [p.x, p.z]), ...to.map(([x, y]) => [f.x + s * x, f.z - y]), [f.x, f.z + back], [f.x, f.z + back - 3]]);
+        const ring = curve.spaced(step), join = at - back / step + 3 / step;
+        return { route: [...main.slice(0, at + 1), ...ring, ...main.slice(join + 1)], ring: [f, ...ring], end: (at + ring.length) * step, join: join * step };
+      }));
+      const a = angleOf(fork.ways.length, fork.right), long = last ? SLED.last + 8 : leg, sway = k % 2 ? -0.3 : 0.3;
+      go(f, long, (d) => a * ease(0, 4, d) * (1 - ease(9, run, d)) + sway * Math.sin((d - run) * 0.36) * ease(run, run + 3, d) * (1 - ease(run + 9, run + 14, d)), main);
+    });
+    return { main, stops, loops, end: (main.length - 1) * step - 8 };
+  }
+
+  // A smooth line through [x, z] points, as evenly spaced points (Catmull–Rom; kept free of Three.js, as the flat view uses it).
+  function CurveThrough(points) {
+    const at = (t) => {
+      const i = Math.min(points.length - 2, Math.floor(t)), u = t - i, [a, b, c, d] = [-1, 0, 1, 2].map((k) => points[Math.min(points.length - 1, Math.max(0, i + k))]);
+      return [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u));
+    };
+    this.spaced = (step) => {
+      const out = [];
+      let [x, z] = points[0], left = step;
+      for (let t = 0; t <= points.length - 1; t += 0.004) {
+        const [nx, nz] = at(t), far = Math.hypot(nx - x, nz - z);
+        if (far >= left) { out.push({ x: nx, z: nz }); left = step - (far - left); }
+        else left -= far;
+        [x, z] = [nx, nz];
+      }
+      return out;
+    };
+  }
+
+  // Where a route is `s` tiles along, and which way it's heading there (radians, 0 towards -z, clockwise from above).
+  function routeAt(route, s) {
+    const on = (d) => {
+      const f = Math.min(route.length - 1.001, Math.max(0, d / SLED.step)), i = Math.floor(f), t = f - i, a = route[i], b = route[i + 1];
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    };
+    const p = on(s), a = on(s - 0.6), b = on(s + 0.6);
+    return { ...p, h: Math.atan2(b.x - a.x, a.z - b.z) };
+  }
+
+  let pole = null;
+  function startPole() {
+    dropPole();
+    if (!game.pole) return;
+    const track = poleTrack(game.pole.forks);
+    pole = {
+      track, route: track.main, loop: null, s: 14, speed: 0, clock: 0, last: 0, mode: 'meet', since: 0, look: 0, seen: 0, burst: 0,
+      machine: 0, sights: new Set(), jingled: 0, scene: null, asked: 0,
+    };
+    renderTrails();
+  }
+  function dropPole() {
+    if (pole && pole.scene) pole.scene.dispose();
+    pole = null;
+    el.trails.hidden = true;
+  }
+  function poleMode(mode) {
+    pole.mode = mode;
+    pole.since = pole.clock;
+    renderTrails();
+  }
+  // One of the chapter's talks: its lines one at a time, as in the openings (a tap skips the rest), then `end`.
+  function poleTalk(steps, end) {
+    releaseAll();
+    woodIntro = { at: performance.now(), done: new Set(), steps: [...steps, [steps[steps.length - 1][0] + 3000, () => endWoodIntro()]], end };
+  }
+  const POLE_GOAL = 'Look up at the northern lights, and take the trail with the same shape! ✨';
+
+  function poleOpening() {
+    say('Santa’s sleigh lands softly in the snow… (tap, Space or Enter to skip)');
+    poleTalk([
+      [0, () => caption('❄️ The North Pole', 1800, true)],
+      [2000, () => caption('Down through the stars came Santa’s sleigh, and landed softly in the snow at the very top of the world.', 5600, true)],
+      [7800, () => speak('santa', 'Ho ho ho! Welcome to the North Pole, Samyra! My toy machine has stopped, and I need some clever helpers!', 6000, true)],
+      [14000, () => speak('santa', 'My huskies will take you to my workshop. If you don’t know the way, look up! The northern lights will show you.', 6000, true)],
+      [20200, () => speak('arianna', '[Doggies! Samyra Didi, look, doggies!|Doggies! Arya Didi, look, doggies!]', 2600, true)],
+    ], () => { say(POLE_GOAL); poleMode('ride'); sfx('jingle'); });
+  }
+
+  // The buttons along the bottom: the trails' shapes at a fork, or the star for the tree.
+  function renderTrails() {
+    const fork = pole && pole.mode === 'fork' && game.pole.forks[game.pole.at], star = pole && pole.mode === 'ready';
+    el.trails.hidden = !fork && !star;
+    el.trails.classList.remove('hint');
+    if (fork) {
+      el.trails.replaceChildren(...fork.ways.map((shape, i) => {
+        const b = document.createElement('button'), where = fork.ways.length === 2 ? ['left', 'right'][i] : ['left', 'middle', 'right'][i];
+        b.innerHTML = poleSvg(shape);
+        b.setAttribute('aria-label', `The ${where} trail: ${POLE_SHAPES[shape][0]}`);
+        b.addEventListener('click', () => pickTrail(i));
+        if (i === fork.right) b.classList.add('this');   // (shown only once she needs a hint)
+        return b;
+      }));
+    } else if (star) {
+      const b = Object.assign(document.createElement('button'), { className: 'star', innerHTML: `${poleSvg('star')}<span></span>` });
+      b.lastChild.textContent = 'Put the star on the tree!';
+      b.addEventListener('click', starOnTree);
+      el.trails.replaceChildren(b);
+    }
+  }
+  function pickTrail(way) {
+    if (pole && pole.mode === 'fork' && playing()) handle(L.poleTrail(game, way));
+  }
+  function poleKey(dir) {
+    if (!pole) return;
+    if (pole.mode === 'ready' && dir === 'up') { starOnTree(); return; }
+    if (pole.mode !== 'fork') return;
+    const n = game.pole.forks[game.pole.at].ways.length;
+    pickTrail(n === 2 ? { left: 0, right: 1 }[dir] : { left: 0, up: 1, right: 2 }[dir]);
+  }
+  function poleTap(e) {   // on a trail's arch, or the tree
+    if (!pole || !playing()) return;
+    const box = el.board.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    if (pole.mode === 'ready') { starOnTree(); return; }
+    if (pole.mode !== 'fork') return;
+    const near = poleArches().map((at, i) => ({ i, far: at ? Math.hypot(at.x - x, at.y - y) : 1e9 })).sort((a, b) => a.far - b.far)[0];
+    if (near && near.far < Math.max(70, boardH * 0.13)) pickTrail(near.i);
+  }
+  // Where each trail's arch shows, on screen.
+  function poleArches() {
+    const n = game.pole.forks[game.pole.at].ways.length;
+    if (!pole.scene) return Array.from({ length: n }, (_, i) => flatTrail(n, i));
+    return Array.from({ length: n }, (_, i) => pole.scene.onScreen(pole.scene.arch(game.pole.at, i), boardW, boardH));
+  }
+
+  // What she sees along the way: [how far past the last fork, who says it, what].
+  const POLE_SIGHTS = {
+    penguins: ['arianna', 'Look! The penguins are ice skating!'], bears: ['arianna', 'Shh… the polar bears are asleep.'], igloo: ['alice', 'What a cosy little igloo!'],
+  };
+  const POLE_LEGS = ['penguins', 'bears', 'igloo'];
+
+  // The show `dt` seconds on: the sled along its trail, slowing for each fork, and round a wrong trail's ring back to it.
+  function poleStep(dt) {
+    const p = pole, { track } = p, at = game.pole.at;
+    p.clock += dt * 1000;
+    p.burst += ((p.mode === 'lit' ? 1 : 0) - p.burst) * Math.min(1, dt * 1.5);
+    p.machine += ((game.pole.part === 'tree' || game.pole.part === 'done' ? 1 : 0) - p.machine) * Math.min(1, dt * 1.2);
+    if (p.mode === 'fork') {
+      if (p.clock - p.since > (game.pole.misses ? 6000 : 16000)) {   // a while without picking (or once she's missed): the right one glows
+        if (!el.trails.classList.contains('hint') && playing()) { el.trails.classList.add('hint'); sfx('path3'); }
+      }
+      return;
+    }
+    if (p.mode !== 'ride') return;
+    const stop = at < track.stops.length ? track.stops[at] - SLED.halt : track.end, loop = p.loop, goal = loop ? loop.end + stop - loop.join : stop;
+    const want = Math.min(loop ? SLED.ring : SLED.pace, Math.max(0.4, (goal - p.s) * 1.15));
+    p.speed += (want - p.speed) * Math.min(1, dt * (want < p.speed ? 6 : 1.6));
+    p.s = Math.min(goal, p.s + p.speed * dt);
+    if (loop && p.s > loop.end + 5) {
+      p.s += loop.join - loop.end;
+      p.route = track.main;
+      p.loop = null;
+    }
+    if (p.clock - p.jingled > 420 && p.speed > 2) { p.jingled = p.clock; sfx('sledbells'); }
+    if (!p.loop) {
+      const from = at ? track.stops[at - 1] : 14, sight = POLE_LEGS[at % POLE_LEGS.length];
+      if (p.s > from + 17 && at < track.stops.length && !p.sights.has(sight) && !talking()) {
+        p.sights.add(sight);
+        speak(POLE_SIGHTS[sight][0], POLE_SIGHTS[sight][1], 2800, true);
+      }
+      if (goal - p.s < 0.12) {
+        p.speed = 0;
+        if (at < track.stops.length) atFork(); else atWorkshop();
+      }
+    }
+  }
+
+  function atFork() {
+    poleMode('fork');
+    const { sky } = game.pole.forks[game.pole.at], name = POLE_SHAPES[sky][0], from = game, asked = pole.asked++;
+    const line = game.difficulty === 'hard' ? 'What are the northern lights drawing? Find the trail with the same shape!'
+      : asked ? `Look up! It’s ${name}! Which trail has ${name}?` : `Look up! The northern lights are drawing ${name}! Which trail has ${name}?`;
+    say(line);
+    afterSaid(300, () => { if (game === from && pole && pole.mode === 'fork') narrate(line); });
+  }
+
+  // The gears of the toy machine: a card with its pegs, each a ring the size of its gear, and the gears below. Drag a gear
+  // on to its peg, or just tap it: it tries the peg that's glowing (tap another peg to choose that one).
+  const GEAR_NAMES = { 3: ['small', 'middle-sized', 'big'], 4: ['smallest', 'small', 'big', 'biggest'], 5: ['tiny', 'small', 'middle-sized', 'big', 'biggest'] };
+  const gearSvg = (size, n, ring = false) => {
+    const px = 52 + (size / (n - 1)) * 58, teeth = 8 + size * 2, r = px / 2 - 3, pts = [];
+    for (let i = 0; i < teeth * 4; i++) {
+      const a = (i / (teeth * 4)) * Math.PI * 2, out = i % 4 < 2 ? r : r - 7;
+      pts.push(`${(Math.cos(a) * out).toFixed(1)} ${(Math.sin(a) * out).toFixed(1)}`);
+    }
+    const look = ring ? 'fill="rgba(40,24,70,.28)" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4"' : `fill="${GEAR_TINTS[size]}" stroke="#fff6d0" stroke-width="2.5"`;
+    return `<svg width="${px}" height="${px}" viewBox="${-px / 2} ${-px / 2} ${px} ${px}" aria-hidden="true"><path d="M${pts.join('L')}Z" ${look} stroke-linejoin="round"/><circle r="${ring ? 4 : r * 0.28}" fill="${ring ? '#ffe9a0' : '#fff6d0'}"/></svg>`;
+  };
+  const GEAR_TINTS = ['#ff7aa8', '#ffc83c', '#5cc8ff', '#7ddc7a', '#c48aff'];
+  function openGears() {
+    const p = game.pole, n = p.pegs.length, from = game, names = GEAR_NAMES[n];
+    openCups('Santa’s toy machine', 'Put each gear on the ring that is just its size!');
+    voice('Put each gear on the ring that is just its size!', 'elf');
+    let chosen = p.placed.indexOf(false);
+    const reply = (text) => { el.cupsText.textContent = told(text); hush(); voice(text, 'elf'); };
+    const pegs = p.pegs.map((size, i) => {
+      const b = document.createElement('button');
+      b.className = 'peg';
+      b.innerHTML = gearSvg(size, n, !p.placed[i]);
+      b.disabled = p.placed[i];
+      b.setAttribute('aria-label', `The ${names[size]} ring`);
+      b.addEventListener('click', () => { chosen = i; mark(); });
+      return b;
+    });
+    const mark = () => pegs.forEach((b, i) => b.classList.toggle('next', i === chosen && !p.placed[i]));
+    const attempt = (size, peg, button) => {
+      const events = L.poleGear(game, size, peg);
+      if (!events.length) return;
+      if (events[0].type === 'gearWrong') {
+        sfx('blocked');
+        reply(events[0].tooBig ? 'Oh! That gear is too big. Try a smaller one!' : 'Oh! That gear is too small. Try a bigger one!');
+        button.classList.remove('wrong');
+        void button.offsetWidth;
+        button.classList.add('wrong');
+        return;
+      }
+      const on = events.some((ev) => ev.type === 'machineOn');
+      sfx(on ? 'clear' : 'pickup');
+      pegs[peg].innerHTML = gearSvg(size, n);
+      pegs[peg].classList.add('done');
+      pegs[peg].disabled = button.disabled = true;
+      button.style.visibility = 'hidden';
+      chosen = p.placed.indexOf(false);
+      mark();
+      if (!on) { reply('It fits! What about the next one?'); return; }
+      for (const b of pegs) b.classList.add('spin');
+      reply('Hooray! They all fit!');
+      afterSaid(1500, () => {
+        if (game !== from || el.cupsGears.hidden) return;
+        closeCups();
+        machineOn();
+      });
+    };
+    el.gearPegs.replaceChildren(...pegs);
+    el.gearTray.replaceChildren(...p.tray.map((size) => {
+      const b = document.createElement('button');
+      b.className = 'gear';
+      b.innerHTML = gearSvg(size, n);
+      b.setAttribute('aria-label', `The ${names[size]} gear`);
+      if (p.placed[p.pegs.indexOf(size)]) { b.disabled = true; b.style.visibility = 'hidden'; }
+      let drag = null;
+      b.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0 }; b.setPointerCapture(e.pointerId); });
+      b.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const zoom = b.getBoundingClientRect().width / b.offsetWidth || 1, dx = e.clientX - drag.x, dy = e.clientY - drag.y;   // (the card's shown a little smaller)
+        drag.far = Math.max(drag.far, Math.hypot(dx, dy));
+        if (drag.far > 8) b.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px) scale(1.08)`;
+      });
+      const drop = (e) => {
+        if (!drag) return;
+        const { far } = drag;
+        drag = null;
+        b.style.transform = '';
+        if (e.type === 'pointercancel') return;
+        if (far <= 8) return;   // a tap: see click
+        b.dragged = performance.now();
+        const over = pegs.findIndex((peg) => {
+          const r = peg.getBoundingClientRect();
+          return e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14;
+        });
+        if (over >= 0) attempt(size, over, b);
+      };
+      b.addEventListener('pointerup', drop);
+      b.addEventListener('pointercancel', drop);
+      b.addEventListener('click', () => { if (performance.now() - (b.dragged || -1e9) > 400) attempt(size, chosen, b); });
+      return b;
+    }));
+    mark();
+    el.cupsGears.hidden = false;
+    el.gearTray.querySelector('button:not(:disabled)').focus();
+  }
+
+  // At Santa's door: the storyteller, the doors swing open, and in they go.
+  function atWorkshop() {
+    poleMode('arrive');
+    say('Santa’s workshop!');
+    poleTalk([
+      [0, () => caption('And there it was, all lit up in the snow: Santa’s workshop!', 4200, true)],
+      [4400, () => speak('santa', 'Good dogs! Come in, come in, out of the cold!', 3200, true)],
+    ], () => { poleMode('doors'); sfx('clear'); });
+  }
+  function inWorkshop() {
+    poleMode('inside');
+    say('Santa’s toy machine has stopped!');
+    poleTalk([
+      [900, () => speak('elf', 'Samyra! Thank goodness you’re here! The toy machine has stopped, and it won’t make any more toys!', 5200, true)],
+      [6300, () => speak('elf', 'Its gears fell off! Can you put them back where they fit?', 3600, true)],
+    ], () => { poleMode('mend'); openGears(); });
+  }
+  function machineOn() {
+    poleMode('mended');
+    sfx('win');
+    confetti();
+    say('The toy machine works!');
+    poleTalk([
+      [900, () => speak('elf', 'It’s working! Look at all the toys! Thank you, Samyra!', 4000, true)],
+      [5200, () => speak('santa', 'Ho ho ho! What clever helpers! And now there is just one more thing to do. Come outside with me!', 5400, true)],
+    ], () => poleMode('out'));
+  }
+  function atTree() {
+    poleMode('tree');
+    say('Santa’s Christmas tree has no star!');
+    poleTalk([
+      [900, () => speak('santa', 'My tree is waiting for its star. Samyra, would you put it on top for me?', 4600, true)],
+    ], () => { poleMode('ready'); say('Tap the star to put it on the tree! ⭐'); });
+  }
+  function starOnTree() {
+    if (pole && pole.mode === 'ready' && playing()) handle(L.poleStar(game));
+  }
+  const STAR_UP = 5200, STAR_DOWN = 3600;   // how long she floats up to the top of the tree, and down again
+  function starLit() {
+    poleMode('lit');
+    sfx('win');
+    chapterSticker('pole', 'A snow globe sticker for your book!');
+    say('The star is on the tree, and the whole sky lights up!');
+    poleTalk([
+      [300, () => narrate('And the whole sky burst into colour!')],
+      [3000, () => narrate('A snow globe sticker for your book!')],
+      [STAR_DOWN + 2400, () => speak('santa', 'Oh, how beautiful! Merry Christmas, [Samyra! And you too, Arianna and Kitty!|Arya! And you too, Samyra, Arianna and Kitty!]', 5400, true)],
+      [STAR_DOWN + 8000, () => speak('santa', 'Now hop into my sleigh, all of you, and I will fly you home!', 3800, true)],
+    ], () => startGate('home'));
+  }
+
+  // A frame of the North Pole: in 3D, or drawn flat without WebGL.
+  function drawPole(now) {
+    const p = pole;
+    if (!p) return;
+    const dt = onHold() || !p.last ? 0 : Math.min(0.25, (now - p.last) / 1000);
+    p.last = now;
+    for (let left = dt; left > 0; left -= 0.05) poleStep(Math.min(0.05, left));
+    const t = p.clock - p.since;
+    if (p.mode === 'doors' && t > 2600) inWorkshop();
+    else if (p.mode === 'out' && t > 1100) atTree();
+    else if (p.mode === 'star' && t > STAR_UP) starLit();
+    const W = boardW, H = boardH;
+    if (is3d() && world) {
+      const { renderer } = world, pr = Math.min(dpr, 2), size = `${W}x${H}@${pr}`;
+      if (world.size !== size) {
+        world.size = size;
+        renderer.setPixelRatio(pr);
+        renderer.setSize(W, H, false);
+        el.world.style.width = `${W}px`;
+        el.world.style.height = `${H}px`;
+      }
+      if (!p.scene) p.scene = poleScene(p);
+      p.scene.update(p, dt, W, H);
+      renderer.render(p.scene.scene, p.scene.camera);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+    } else drawPoleFlat(p, W, H);
+    effects = effects.filter((fx) => fx(now));
+    drawBubbles(now);
+  }
+
+  // Where someone's speech bubble points, on screen.
+  function poleSpeaker(who) {
+    if (pole && pole.scene && is3d()) return pole.scene.onScreen(pole.scene.head(who), boardW, boardH);
+    return { x: boardW * ({ santa: 0.72, elf: 0.66, arianna: 0.42, samyra: 0.44 }[who] || 0.5), y: boardH * 0.6 };
+  }
+
+  const flatTrail = (n, i) => ({ x: boardW * (0.5 + (i - (n - 1) / 2) * (n === 2 ? 0.46 : 0.31)), y: boardH * 0.5 });
+  function flatShape(shape, x, y, size, color) {
+    ctx.beginPath();
+    POLE_SHAPES[shape][2].forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * size, y - py * size));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function drawPoleFlat(p, W, H) {
+    const t = p.clock, inside = ['inside', 'mend', 'mended', 'out'].includes(p.mode), s = Math.min(W, H);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    for (const [k, c] of inside ? [[0, '#6a3a24'], [0.7, '#8a5030'], [0.7, '#b98a54'], [1, '#a87a48']] : [[0, '#0a1036'], [0.55, '#2c4a8c'], [0.56, '#dfe9ff'], [1, '#b8c8f0']]) sky.addColorStop(k, c);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    if (inside) {
+      emoji(ctx, '🏭', W * 0.4, H * 0.42, s * 0.42);
+      emoji(ctx, '🧝', W * 0.66, H * 0.72, s * 0.16);
+      if (p.machine > 0.3) ['🧸', '🚂', '🪀', '🎁'].forEach((toy, i) => emoji(ctx, toy, W * (0.15 + ((t / 6000 + i / 4) % 1) * 0.7), H * 0.88, s * 0.1));
+      return;
+    }
+    for (let i = 0; i < 7; i++) {   // the northern lights
+      const x = W * ((i + 0.5) / 7) + Math.sin(t / 1900 + i) * W * 0.05, glow = ctx.createLinearGradient(0, H * 0.04, 0, H * 0.42);
+      glow.addColorStop(0, 'rgba(170, 110, 255, 0)');
+      glow.addColorStop(0.5, `rgba(${p.burst > 0.3 ? ['255,120,170', '255,210,90', '110,230,255'][i % 3] : i % 2 ? '150,120,255' : '110,255,190'}, ${0.25 + 0.3 * p.burst})`);
+      glow.addColorStop(1, 'rgba(110, 255, 190, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - W * 0.08, H * 0.04, W * 0.16, H * 0.38);
+    }
+    const fork = p.mode === 'fork' && game.pole.forks[game.pole.at];
+    if (fork) {
+      const hue = game.difficulty === 'hard' ? SKY_TINT : POLE_SHAPES[fork.sky][1];
+      ctx.save();
+      ctx.shadowColor = hue;
+      ctx.shadowBlur = 24;
+      flatShape(fork.sky, W / 2, H * 0.22, s * 0.12, hue);
+      ctx.restore();
+      fork.ways.forEach((shape, i) => {
+        const at = flatTrail(fork.ways.length, i);
+        ctx.strokeStyle = '#9db4e6';
+        ctx.lineWidth = s * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, H * 0.84);
+        ctx.quadraticCurveTo(at.x, H * 0.76, at.x, H * 0.6);
+        ctx.stroke();
+        flatShape(shape, at.x, at.y, s * 0.06, POLE_SHAPES[shape][1]);
+      });
+    } else {
+      for (let i = 0; i < 8; i++) emoji(ctx, '🌲', W * 1.1 - ((p.s * 26 + i * W * 0.17) % (W * 1.36)), H * (0.56 + (i % 3) * 0.03), s * 0.13);
+      if (['arrive', 'doors'].includes(p.mode)) emoji(ctx, '🏠', W * 0.66, H * 0.46, s * 0.34);
+      if (['tree', 'ready', 'star', 'lit'].includes(p.mode)) {
+        emoji(ctx, '🎄', W * 0.64, H * 0.46, s * 0.5);
+        if (p.mode === 'lit') emoji(ctx, '🌟', W * 0.64, H * 0.2, s * 0.14);
+      }
+    }
+    emoji(ctx, '🛷', W * 0.46, H * 0.86, s * 0.14);
+    emoji(ctx, '👧', W * 0.45, H * 0.8, s * 0.1);
+    for (let i = 0; i < 3; i++) emoji(ctx, '🐕', W * (0.58 + i * 0.09), H * 0.86 + (p.speed ? Math.sin(t / 90 + i) * 3 : 0), s * 0.09);
+  }
+
   // ---------- HUD ----------
   function say(text) { el.message.textContent = told(text); }
 
@@ -5765,13 +6387,19 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   function renderHud() {
     if (!game) return;
     const locked = !!game.sneak && game.sneak.met && !game.sneak.done;   // in the soldiers' clearing, before its gate
-    el.letters.hidden = !game.tea && !locked && !game.candy;   // the golden key: the Tea Party's, once the Queen has given it, or the soldiers' gate's
+    el.letters.hidden = !game.tea && !locked && !game.candy && !game.pole;   // the golden key: the Tea Party's, once the Queen has given it, or the soldiers' gate's
     if (locked) {
       const slot = Object.assign(document.createElement('span'), {
         className: game.sneak.key ? 'slot held' : 'slot', title: game.sneak.key ? 'The golden key' : 'The gate is locked: find the golden key',
       });
       if (game.sneak.key) slot.append(toolIcon('key')); else slot.textContent = '🔒';
       el.letters.replaceChildren(slot);
+    }
+    if (game.pole) {
+      const { at, forks } = game.pole;
+      el.letters.replaceChildren(Object.assign(document.createElement('span'), {
+        className: at ? 'slot held roses' : 'slot roses', textContent: `🛷 ${at}/${forks.length}`, title: 'Forks in the trail',
+      }));
     }
     if (game.candy) {
       const { found, canes } = game.candy;
@@ -6033,6 +6661,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       }
       animate(dt);
       if (fall) drawFall(now);
+      else if (game.pole) drawPole(now);
       else if (is3d()) draw3d(now); else draw(now);
     }
     requestAnimationFrame(frame);
@@ -6692,10 +7321,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     for (const [who, b] of bubbles) {
       if (stillSaying(b.said)) b.until = Math.max(b.until, Math.min(now + 250, b.at + LINE_HOLD_MAX));   // (then fades once the voice is done)
       if (now > b.until) { bubbles.delete(who); continue; }
-      const at = speakerAt(who);
+      const at = game.pole ? poleSpeaker(who) : speakerAt(who);
       if (!at) continue;
       let ax, ay;
-      if (!is3d()) { ax = (at.x + 0.5) * tile; ay = (at.y + 0.5) * tile - tile * (0.35 + at.tall * 0.55); }
+      if (game.pole) { ax = at.x; ay = at.y; }
+      else if (!is3d()) { ax = (at.x + 0.5) * tile; ay = (at.y + 0.5) * tile - tile * (0.35 + at.tall * 0.55); }
       else if (who === 'alice' && !view3d.follow) { ax = boardW / 2; ay = boardH * 0.78; }   // through her own eyes
       else {
         const { cam } = view3d, depth = (at.x + 0.5 - cam.x) * cam.dx + (at.y + 0.5 - cam.y) * cam.dy;
@@ -8807,6 +9437,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       resize();
       return;
     }
+    if (game.pole) return;   // (the North Pole's scene is its own: see drawPole)
     if (world.builtFor !== game || world.theme !== settings.destination || hedgeTop.value !== hedgeHeight()) buildMaze3d();
   }
 
@@ -11127,12 +11758,28 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       [new THREE.BoxGeometry(0.24, 0.24, 0.24).rotateY(0.4).translate(-0.12, 1.14, -0.86), '#4fb3ff'], [new THREE.BoxGeometry(0.25, 0.05, 0.25).rotateY(0.4).translate(-0.12, 1.16, -0.86), '#fff2c0'],
       [new THREE.BoxGeometry(0.2, 0.28, 0.2).rotateZ(-0.25).translate(0.13, 1.14, -0.8), '#5fc06a'], [new THREE.BoxGeometry(0.05, 0.29, 0.21).rotateZ(-0.25).translate(0.13, 1.14, -0.8), '#ff5a7a'],
     ]), PAINT);
-    // Santa, sat at the front.
+    const santa = buildSanta3d(kit);   // Santa, sat at the front
+    santa.group.position.set(0, 0.42, 0.52);
+    group.add(santa.group);
+    return { group, head: santa.head, santa: santa.group, animate: santa.animate };
+  }
+
+  // Santa, facing +z: sat (his seat at y = 0), with the reins in his hands, or `standing`. `poke` waves his arm.
+  function buildSanta3d(kit, standing = false) {
+    const { mat, lathe } = kit, group = new THREE.Group(), PAINT = mat({ vertexColors: true, roughness: 0.55 });
+    const put = (geo, material, parent = group) => {
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+    const stood = standing ? [-1, 1].flatMap((s) => [[new THREE.CylinderGeometry(0.085, 0.08, 0.26, 12).translate(s * 0.11, -0.12, 0), '#d4202f'], [new THREE.CylinderGeometry(0.09, 0.085, 0.14, 12).translate(s * 0.11, -0.28, 0), '#2a1a18'],
+      [new THREE.SphereGeometry(0.09, 10, 8).scale(1, 0.6, 1.5).translate(s * 0.11, -0.31, 0.05), '#2a1a18'], [new THREE.TorusGeometry(0.088, 0.026, 6, 14).rotateX(Math.PI / 2).translate(s * 0.11, -0.2, 0), '#ffffff']]) : [];
     const santa = new THREE.Group(), head = new THREE.Group(), SKIN = '#f3bf9c', COAT = '#d4202f', FUR = '#ffffff';
-    santa.position.set(0, 0.42, 0.52);
+    santa.position.y = standing ? 0.36 : 0;
     put(candyMerge([[lathe([[0, 0.2], [0.1, 0.25], [0.24, 0.24], [0.38, 0.17], [0.46, 0.08], [0.48, 0]], 20), COAT], [new THREE.TorusGeometry(0.245, 0.028, 7, 24).rotateX(Math.PI / 2).translate(0, 0.17, 0), '#2a1a18'],
       [new THREE.BoxGeometry(0.09, 0.075, 0.03).translate(0, 0.17, 0.265), '#f2c444'], [new THREE.TorusGeometry(0.22, 0.04, 7, 22).rotateX(Math.PI / 2).translate(0, 0.02, 0), FUR], [new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateX(-0.2).translate(0, 0.32, 0.215), FUR],
-      ...[-1, 1].map((s) => [new THREE.CapsuleGeometry(0.085, 0.2, 5, 10).rotateX(Math.PI / 2).translate(s * 0.12, 0.05, 0.24), COAT]), ...[-1, 1].map((s) => [new THREE.SphereGeometry(0.09, 10, 8).scale(1, 0.9, 1.3).translate(s * 0.12, 0.03, 0.42), '#2a1a18'])]), PAINT, santa);
+      ...(standing ? stood : [...[-1, 1].map((s) => [new THREE.CapsuleGeometry(0.085, 0.2, 5, 10).rotateX(Math.PI / 2).translate(s * 0.12, 0.05, 0.24), COAT]), ...[-1, 1].map((s) => [new THREE.SphereGeometry(0.09, 10, 8).scale(1, 0.9, 1.3).translate(s * 0.12, 0.03, 0.42), '#2a1a18'])])]), PAINT, santa);
     const face = [[new THREE.SphereGeometry(0.135, 18, 14), SKIN], [new THREE.SphereGeometry(0.13, 16, 12).scale(1, 1.15, 0.75).translate(0, -0.085, 0.055), FUR], [new THREE.SphereGeometry(0.032, 10, 8).translate(0, -0.005, 0.145), '#f0907a'],
       [new THREE.SphereGeometry(0.035, 8, 6).scale(1.7, 0.6, 0.7).rotateZ(0.25).translate(-0.045, -0.04, 0.142), FUR], [new THREE.SphereGeometry(0.035, 8, 6).scale(1.7, 0.6, 0.7).rotateZ(-0.25).translate(0.045, -0.04, 0.142), FUR],
       [new THREE.SphereGeometry(0.02, 8, 6).scale(1.2, 0.7, 0.5).translate(0, -0.072, 0.15), '#c0404a'],
@@ -11149,13 +11796,14 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       return arm;
     });
     group.add(santa);
+    const rest = standing ? -0.35 : -1.15;   // his arms: by his sides, or holding the reins
     return {
       group, head,
       animate(now, poke = 0) {
         santa.scale.y = 1 + 0.012 * Math.sin(now / 520);
         head.rotation.z = 0.04 * Math.sin(now / 800);
-        arms[0].rotation.set(-1.15 + 0.05 * Math.sin(now / 400), 0, 0);
-        arms[1].rotation.set(-1.15 * (1 - poke), 0, poke * (2.5 + 0.35 * Math.sin(now / 130)));
+        arms[0].rotation.set(rest + 0.05 * Math.sin(now / 400), 0, standing ? -0.3 : 0);
+        arms[1].rotation.set(rest * (1 - poke), 0, (standing ? 0.3 * (1 - poke) : 0) + poke * (2.5 + 0.35 * Math.sin(now / 130)));
       },
     };
   }
@@ -11579,6 +12227,944 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       pawTexture.canvas = c;
     }
     return canvasTexture(pawTexture.canvas);
+  }
+
+  // The northern lights: curtains of light hung round `sky`, waved and streaked with rays by their shader. Returns what moves
+  // them: `time` (seconds), `power` (how bright), and `burst` (0..1), which turns them every colour.
+  function northernLights(own, sky) {
+    const lights = { time: { value: 0 }, burst: { value: 0 }, power: { value: 1 } };
+    const curtain = own(new THREE.PlaneGeometry(1, 1, 90, 1));
+    [[-2.5, 1.75, 200, 34, 62, 0], [-2.2, 1.5, 185, 58, 70, 2.1], [-1.9, 1.7, 170, 20, 44, 4.4], [0.3, 2, 200, 30, 66, 6.2]].forEach(([from, span, far, foot, tall, seed]) => {
+      const mesh = new THREE.Mesh(curtain, own(new THREE.ShaderMaterial({
+        uniforms: { ...lights, from: { value: from }, span: { value: span }, far: { value: far }, foot: { value: foot }, tall: { value: tall }, seed: { value: seed } },
+        vertexShader: `
+          uniform float time, from, span, far, foot, tall, seed;
+          varying vec2 vAt;
+          void main() {
+            vAt = uv;
+            float a = from + uv.x * span + 0.05 * sin(uv.x * 9.0 + time * 0.25 + seed);
+            float r = far + 16.0 * sin(uv.x * 7.0 + time * 0.17 + seed * 2.0);
+            float y = foot + 9.0 * sin(uv.x * 6.0 + time * 0.21 + seed) + uv.y * tall * (0.8 + 0.25 * sin(uv.x * 13.0 - time * 0.3));
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(cos(a) * r, y, sin(a) * r, 1.0);
+          }`,
+        fragmentShader: `
+          uniform float time, burst, power, seed;
+          varying vec2 vAt;
+          vec3 rainbow(float h) { return 0.55 + 0.45 * cos(6.283 * (h + vec3(0.0, 0.33, 0.67))); }
+          void main() {
+            float x = vAt.x * 40.0 + seed;
+            float rays = 0.55 + 0.25 * sin(x * 1.7 + time * 0.8) + 0.2 * sin(x * 4.3 - time * 1.3) + 0.12 * sin(x * 9.1 + time * 2.1);
+            float up = smoothstep(0.0, 0.1, vAt.y) * pow(1.0 - vAt.y, 1.5);
+            float ends = smoothstep(0.0, 0.14, vAt.x) * smoothstep(1.0, 0.86, vAt.x);
+            vec3 calm = mix(vec3(0.08, 0.95, 0.34), vec3(0.62, 0.3, 1.0), smoothstep(0.08, 0.62, vAt.y + 0.14 * sin(x * 0.35 + time * 0.2)));
+            vec3 color = mix(calm, rainbow(vAt.x * 2.2 + vAt.y * 0.7 - time * 0.12 + seed), burst);
+            gl_FragColor = vec4(color * up * ends * rays * power * (0.56 + 0.3 * burst), 1.0);
+            #include <colorspace_fragment>
+          }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      })));
+      mesh.frustumCulled = false;
+      sky.add(mesh);
+    });
+    return lights;
+  }
+
+  // ---------- The North Pole in 3D ----------
+  // One of Santa's huskies, in a blue harness, facing +z, about 0.62 tall; `run` (0..1) sets it galloping, and it pants and wags.
+  function buildHusky3d(kit, tint, phase) {
+    const { mat } = kit, group = new THREE.Group(), body = new THREE.Group(), neck = new THREE.Group(), tail = new THREE.Group(), PAINT = mat({ vertexColors: true, roughness: 0.9 });
+    const put = (parts, parent) => {
+      const mesh = new THREE.Mesh(candyMerge(parts), PAINT);
+      mesh.castShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+    const WHITE = '#f4f6fb', ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 12, 9).scale(sx, sy, sz).translate(x, y, z);
+    put([[new THREE.CapsuleGeometry(0.115, 0.26, 6, 12).rotateX(Math.PI / 2).translate(0, 0.33, 0), tint], [ball(0.11, 0, 0.29, 0.03, 0.85, 0.75, 1.9), WHITE], [ball(0.115, 0, 0.35, 0.15, 1, 1.05, 0.9), WHITE],
+      [new THREE.TorusGeometry(0.125, 0.017, 6, 18).translate(0, 0.33, 0.08), '#2f6ad8'], [new THREE.TorusGeometry(0.12, 0.015, 6, 18).translate(0, 0.33, -0.08), '#2f6ad8'], [new THREE.BoxGeometry(0.03, 0.02, 0.3).translate(0, 0.45, -0.02), '#f2c444']], body);
+    neck.position.set(0, 0.42, 0.2);
+    const head = [[ball(0.1, 0, 0.09, 0.06, 1, 0.95, 1), tint], [ball(0.085, 0, 0.065, 0.095, 1, 0.85, 0.9), WHITE], [ball(0.045, 0, 0.05, 0.18, 0.9, 0.8, 1.2), WHITE], [ball(0.019, 0, 0.072, 0.228), '#15151c'], [ball(0.02, 0, 0.012, 0.2, 0.9, 0.35, 1.5), '#ff8a9a']];
+    for (const s of [-1, 1]) head.push([new THREE.ConeGeometry(0.036, 0.095, 4).rotateZ(-s * 0.18).translate(s * 0.06, 0.2, 0.03), tint], [new THREE.ConeGeometry(0.02, 0.06, 4).rotateZ(-s * 0.18).translate(s * 0.059, 0.195, 0.05), '#ffc6cf'],
+      [ball(0.015, s * 0.04, 0.105, 0.148), '#7fd0ff'], [ball(0.008, s * 0.041, 0.106, 0.161), '#10131c'], [ball(0.017, s * 0.036, 0.14, 0.137, 1.3, 0.7, 0.5), WHITE]);
+    put(head, neck);
+    body.add(neck);
+    tail.position.set(0, 0.4, -0.22);
+    put([[new THREE.TorusGeometry(0.085, 0.036, 7, 12, 4).rotateY(Math.PI / 2).rotateX(0.5).translate(0, 0.075, 0), tint], [ball(0.042, 0, 0.13, 0.055), WHITE]], tail);
+    body.add(tail);
+    const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, e]) => {
+      const leg = new THREE.Group();
+      leg.position.set(s * 0.068, 0.28, e * 0.14);
+      put([[new THREE.CylinderGeometry(0.036, 0.024, 0.26, 7).translate(0, -0.13, 0), e > 0 ? WHITE : tint], [ball(0.031, 0, -0.262, 0.012, 1, 0.65, 1.3), WHITE]], leg);
+      body.add(leg);
+      return { leg, s, e };
+    });
+    group.add(body);
+    return {
+      group,
+      animate(now, run = 0) {
+        const t = now / 105 + phase;
+        for (const { leg, s, e } of legs) leg.rotation.x = run * 0.85 * Math.sin(t + (e > 0 ? 0 : 2.3) + s * 0.3);
+        body.position.y = run * 0.045 * Math.sin(t + 0.6);
+        body.rotation.x = run * 0.07 * Math.sin(t);
+        neck.rotation.set(0.05 * Math.sin(now / 160 + phase) - 0.05, (1 - run) * 0.35 * Math.sin(now / 1500 + phase * 3), 0);
+        tail.rotation.z = 0.4 * Math.sin(now / 110 + phase);
+      },
+    };
+  }
+
+  // The dog sled, heading for +z, about 2.4 long: curved wooden runners, a slatted bed with a red blanket and lanterns, and
+  // the bar at the back that whoever leads holds on to, standing on the runners' tails.
+  const SLED_RIDE = { stand: { y: 0.17, z: -1.02 }, seats: [{ y: 0.34, z: -0.32 }, { y: 0.34, z: 0.24 }], kitten: { y: 0.36, z: 0.74 } };
+  function buildDogSled3d(kit) {
+    const group = new THREE.Group(), WOOD = '#b87a42', DARK = '#7a4a26', PAINT = kit.mat({ vertexColors: true, roughness: 0.7 });
+    const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, r, 7);
+    const parts = [];
+    for (const s of [-1, 1]) {
+      parts.push([tube([[s * 0.34, 0.05, -1.32], [s * 0.34, 0.04, -0.6], [s * 0.34, 0.04, 0.8], [s * 0.32, 0.12, 1.12], [s * 0.26, 0.34, 1.26], [s * 0.2, 0.44, 1.14]], 0.03), DARK]);
+      parts.push([tube([[s * 0.34, 0.3, 0.95], [s * 0.36, 0.42, 0.2], [s * 0.36, 0.5, -0.45], [s * 0.33, 0.78, -0.74]], 0.022), WOOD]);   // the side rail, up to the bar
+      for (const z of [-0.7, -0.1, 0.55]) parts.push([new THREE.CylinderGeometry(0.02, 0.02, 0.36, 6).translate(s * 0.34, 0.2, z), WOOD]);
+      parts.push([new THREE.CylinderGeometry(0.02, 0.022, 0.76, 6).rotateX(-0.12).translate(s * 0.33, 0.42, -0.72), WOOD]);
+    }
+    parts.push([new THREE.CylinderGeometry(0.024, 0.024, 0.72, 8).rotateZ(Math.PI / 2).translate(0, 0.79, -0.76), '#d4202f']);
+    for (let i = 0; i < 6; i++) parts.push([new THREE.BoxGeometry(0.1, 0.025, 1.72).translate(-0.27 + i * 0.108, 0.21, 0.12), i % 2 ? WOOD : '#a86c38']);
+    parts.push([new THREE.BoxGeometry(0.6, 0.09, 1.2).translate(0, 0.265, 0), '#d4202f'], [new THREE.BoxGeometry(0.62, 0.035, 0.07).translate(0, 0.32, 0.57), '#ffffff'], [new THREE.BoxGeometry(0.6, 0.34, 0.06).rotateX(-0.2).translate(0, 0.42, -0.58), '#d4202f'],
+      [new THREE.BoxGeometry(0.62, 0.06, 0.08).rotateX(-0.2).translate(0, 0.58, -0.615), '#ffffff']);
+    const bed = new THREE.Mesh(candyMerge(parts), PAINT);
+    bed.castShadow = bed.receiveShadow = true;
+    group.add(bed);
+    const LAMP = kit.mat({ color: '#ffe08a', emissive: '#ffb53c', emissiveIntensity: 1.6 });
+    for (const s of [-1, 1]) group.add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8).translate(s * 0.27, 0.5, 1.16), LAMP));
+    return { group };
+  }
+
+  // One of Santa's elves, facing +z, about 0.8 tall with its hat. `cheer` (0..1): hopping, arms up.
+  function buildElf3d(kit, coat, phase) {
+    const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), PAINT = kit.mat({ vertexColors: true, roughness: 0.75 });
+    const put = (parts, parent) => {
+      const mesh = new THREE.Mesh(candyMerge(parts), PAINT);
+      mesh.castShadow = true;
+      parent.add(mesh);
+    };
+    const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 12, 9).scale(sx, sy, sz).translate(x, y, z), SKIN = '#f0b98e';
+    const parts = [[kit.lathe([[0.16, 0.15], [0.2, 0.145], [0.36, 0.085], [0.4, 0.05], [0.41, 0]], 16), coat], [new THREE.TorusGeometry(0.118, 0.014, 6, 18).rotateX(Math.PI / 2).translate(0, 0.27, 0), '#2a1a18'], [new THREE.BoxGeometry(0.045, 0.036, 0.02).translate(0, 0.27, 0.125), '#f2c444'],
+      [new THREE.TorusGeometry(0.06, 0.02, 6, 16).rotateX(Math.PI / 2).translate(0, 0.395, 0), '#ffffff']];
+    for (const s of [-1, 1]) parts.push([new THREE.CylinderGeometry(0.03, 0.028, 0.17, 8).translate(s * 0.055, 0.1, 0), '#ffffff'], [new THREE.CylinderGeometry(0.031, 0.031, 0.03, 8).translate(s * 0.055, 0.12, 0), '#e2203a'],
+      [ball(0.04, s * 0.055, 0.025, 0.03, 0.9, 0.65, 1.6), '#8a2a34'], [ball(0.018, s * 0.055, 0.06, 0.1), '#f2c444']);
+    put(parts, body);
+    const face = [[ball(0.095, 0, 0.08, 0), SKIN], [ball(0.016, 0, 0.075, 0.095), '#e89a7a'], [new THREE.TorusGeometry(0.026, 0.005, 5, 10, Math.PI).rotateZ(Math.PI).translate(0, 0.052, 0.086), '#a03038'],
+      [new THREE.TorusGeometry(0.088, 0.022, 6, 18).rotateX(Math.PI / 2 - 0.12).translate(0, 0.128, 0), '#ffffff'], [new THREE.ConeGeometry(0.088, 0.24, 14).rotateX(-0.2).translate(0, 0.245, -0.025), coat], [ball(0.028, 0, 0.365, -0.05), '#f2c444']];
+    for (const s of [-1, 1]) face.push([ball(0.012, s * 0.033, 0.095, 0.086, 1, 1.35, 0.6), '#20140f'], [ball(0.018, s * 0.056, 0.062, 0.074, 1, 0.8, 0.5), '#ff9a8a'], [new THREE.ConeGeometry(0.025, 0.09, 7).rotateZ(-s * 1.2).translate(s * 0.12, 0.09, -0.005), SKIN]);
+    put(face, head);
+    head.position.y = 0.41;
+    body.add(head);
+    const arms = [-1, 1].map((s) => {
+      const arm = new THREE.Group();
+      arm.position.set(s * 0.085, 0.36, 0);
+      put([[new THREE.CapsuleGeometry(0.026, 0.11, 4, 8).translate(0, -0.075, 0), coat], [ball(0.028, 0, -0.16, 0), '#ffffff']], arm);
+      body.add(arm);
+      return arm;
+    });
+    group.add(body);
+    return {
+      group, head,
+      animate(now, cheer = 0) {
+        const t = now / 170 + phase;
+        body.position.y = cheer * 0.09 * Math.abs(Math.sin(t));
+        head.rotation.set(0, 0.25 * Math.sin(now / 1400 + phase), 0.06 * Math.sin(now / 700 + phase));
+        arms.forEach((arm, i) => { const s = i ? 1 : -1; arm.rotation.set(0.12 * Math.sin(now / 900 + phase + i), 0, s * (0.35 + cheer * (2.1 + 0.3 * Math.sin(t * 1.4)))); });
+      },
+    };
+  }
+
+  // The whole chapter's scene: outside (the trail, the forks and their arches, the frozen lake, the bears, the igloo, Santa's
+  // workshop and his tree under the northern lights) and inside the workshop (its toy machine, elves and toy train). Only
+  // one of the two shows at a time. update() reads `pole` (see startPole) and moves everything; nothing here decides anything.
+  function poleScene(show) {
+    const trash = [], own = (thing) => { trash.push(thing); return thing; }, kits = [], rnd = seeded(2412), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const made = (build) => { const kit = modelKit(), m = build(kit); kits.push(kit); return m; };
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 320), out = new THREE.Group(), room = new THREE.Group();
+    const { track } = show, forks = game.pole.forks, plain = game.difficulty !== 'hard';
+    scene.add(camera, out, room);
+    const look = (params) => own(fogged(new THREE.MeshStandardMaterial({ roughness: 0.8, ...params }))), PAINT = look({ vertexColors: true });
+    const add = (geo, material, parent = out, shadow = true) => {
+      const mesh = new THREE.Mesh(own(geo), material);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+    const glow = canvasTexture(glowDot(64, 0.2));
+    const halo = (color, size, parent, x = 0, y = 0, z = 0, opacity = 0.6) => {
+      const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glow, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })));
+      s.scale.setScalar(size);
+      s.position.set(x, y, z);
+      parent.add(s);
+      return s;
+    };
+    const flat = (shape, size) => {   // one of the shapes, as a flat cut-out with a little thickness
+      const s = new THREE.Shape(POLE_SHAPES[shape][2].map(([x, y]) => new THREE.Vector2(x * size, y * size)));
+      return new THREE.ExtrudeGeometry(s, { depth: size * 0.16, bevelEnabled: false }).translate(0, 0, -size * 0.08);
+    };
+    const NIGHT = new THREE.Color('#33508f'), WARM = new THREE.Color('#5a3420');
+    scene.fog = new THREE.Fog(NIGHT.clone(), 26, 120);
+
+    // ----- The sky: a deep blue night, stars, the moon, and the northern lights -----
+    const sky = new THREE.Group(), dome = own(new THREE.SphereGeometry(260, 24, 16)), hue = [], low = new THREE.Color('#33508f'), high = new THREE.Color('#070b2c'), tint = new THREE.Color();
+    for (let i = 0; i < dome.attributes.position.count; i++) {
+      tint.lerpColors(low, high, smooth01(dome.attributes.position.getY(i) / 260 / 0.5));
+      hue.push(tint.r, tint.g, tint.b);
+    }
+    dome.setAttribute('color', new THREE.Float32BufferAttribute(hue, 3));
+    sky.add(new THREE.Mesh(dome, own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false }))));
+    const starry = own(new THREE.BufferGeometry()).setFromPoints(Array.from({ length: 420 }, () => {
+      const a = rnd() * 6.283, e = 0.05 + rnd() * 1.35;
+      return V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).multiplyScalar(240);
+    }));
+    sky.add(new THREE.Points(starry, own(new THREE.PointsMaterial({ map: glow, size: 5, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }))));
+    const moon = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: canvasTexture(glowDot(128, 1 / 2.4)), color: '#fff6d8', depthWrite: false, toneMapped: false, fog: false })));
+    moon.position.set(-150, 92, -150);
+    moon.scale.setScalar(44);
+    sky.add(moon);
+    const lights = northernLights(own, sky);
+    out.add(sky);
+    // The shape they draw at each fork: a line of light that runs round its outline, and a glow behind it.
+    const figures = new Map();
+    const figure = (shape) => {
+      if (figures.has(shape)) return figures.get(shape);
+      const group = new THREE.Group(), color = plain ? POLE_SHAPES[shape][1] : SKY_TINT, path = new THREE.CurvePath(), pts = POLE_SHAPES[shape][2].map(([x, y]) => V(x, y, 0));
+      pts.forEach((p, i) => path.add(new THREE.LineCurve3(p, pts[(i + 1) % pts.length])));
+      const line = new THREE.Mesh(own(new THREE.TubeGeometry(path, 300, 0.045, 6)), own(new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35), toneMapped: false, fog: false })));
+      const fill = new THREE.Mesh(own(new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y))))), own(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })));
+      const shine = halo(color, 4.6, group, 0, 0, -0.1, 0), spark = halo('#ffffff', 0.7, group, 0, 0, 0.1, 1);
+      group.add(line, fill);
+      group.position.set(0, 47, -150);
+      group.scale.setScalar(16.5);
+      group.visible = false;
+      sky.add(group);
+      const f = { group, line, fill, shine, spark, path, count: line.geometry.index.count };
+      figures.set(shape, f);
+      return f;
+    };
+
+    const moonlight = new THREE.DirectionalLight('#cdd9ff', 2.1), hemi = new THREE.HemisphereLight('#9fb4ff', '#6a7cc0', 1.75);
+    moonlight.castShadow = true;
+    moonlight.shadow.mapSize.set(1024, 1024);
+    Object.assign(moonlight.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 });
+    moonlight.shadow.bias = -0.0008;
+    moonlight.shadow.normalBias = 0.03;
+    const lamp = new THREE.PointLight('#ffb860', 0, 16, 1.6);
+    scene.add(moonlight, moonlight.target, hemi, lamp);
+
+    // ----- The snow and the trails -----
+    const ground = add(new THREE.CircleGeometry(230, 48).rotateX(-Math.PI / 2), look({ color: '#e6eeff', roughness: 1 }), out, false);
+    const snow = makeSnow();
+    out.add(snow);
+    const ruts = own(new THREE.CanvasTexture((() => {
+      const c = makeCanvas(128, 64), g = c.getContext('2d'), soft = g.createLinearGradient(0, 0, 128, 0);
+      for (const [k, a] of [[0, 0], [0.14, 0.85], [0.86, 0.85], [1, 0]]) soft.addColorStop(k, `rgba(150, 178, 232, ${a})`);
+      g.fillStyle = soft;
+      g.fillRect(0, 0, 128, 64);
+      g.fillStyle = 'rgba(96, 128, 200, .55)';
+      for (const x of [44, 80]) g.fillRect(x, 0, 5, 64);
+      return c;
+    })()));
+    ruts.colorSpace = THREE.SRGBColorSpace;
+    ruts.wrapT = THREE.RepeatWrapping;
+    const TRAIL = look({ map: ruts, transparent: true, depthWrite: false, roughness: 1 });
+    const ribbon = (route, y) => {
+      const pos = [], uv = [], idx = [], n = route.length;
+      route.forEach((p, i) => {
+        const a = route[Math.max(0, i - 1)], b = route[Math.min(n - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
+        for (const s of [-1, 1]) { pos.push(p.x + nx * s * 1.15, y, p.z + nz * s * 1.15); uv.push(s < 0 ? 0 : 1, i * 0.25); }
+        if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+      });
+      const geo = new THREE.BufferGeometry().setIndex(idx);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      const mesh = add(geo, TRAIL, out, false);
+      mesh.material.side = THREE.DoubleSide;
+    };
+    ribbon(track.main, 0.024);
+    const rings = track.loops.flat().filter(Boolean).map((l) => l.ring);
+    rings.forEach((r, i) => ribbon(r, 0.012 + i * 0.0006));
+    // How near a spot comes to any trail, so nothing stands in the way.
+    const all = [...track.main.filter((_, i) => i % 4 === 0), ...rings.flatMap((r) => r.filter((_, i) => i % 4 === 0))], cells = new Map();
+    for (const p of all) {
+      const k = `${Math.round(p.x / 8)} ${Math.round(p.z / 8)}`;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(p);
+    }
+    const nearest = (x, z) => {
+      let least = 8;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of cells.get(`${Math.round(x / 8) + i} ${Math.round(z / 8) + j}`) || []) least = Math.min(least, Math.hypot(p.x - x, p.z - z));
+      return least;
+    };
+
+    // ----- Woods, drifts and lanterns -----
+    const pine = [[new THREE.CylinderGeometry(0.07, 0.1, 0.35, 6).translate(0, 0.17, 0), '#5a3a28']];
+    for (let k = 0; k < 4; k++) {
+      const r = 0.52 - k * 0.11, y = 0.26 + k * 0.33;
+      pine.push([new THREE.ConeGeometry(r, 0.55, 9).translate(0, y + 0.27, 0), ['#2c6a62', '#357a6c'][k % 2]], [new THREE.ConeGeometry(r * 0.72, 0.36, 9).translate(0, y + 0.375, 0), '#f2f7ff']);
+    }
+    const post = [[new THREE.CylinderGeometry(0.035, 0.045, 0.8, 7).translate(0, 0.4, 0), '#7a4a30'], [new THREE.SphereGeometry(0.1, 9, 6).scale(1, 0.55, 1).translate(0, 0.02, 0), '#ffffff'], [new THREE.ConeGeometry(0.1, 0.09, 6).translate(0, 1.05, 0), '#ffffff']];
+    const shapes = {
+      pine: { geo: own(candyMerge(pine)), mat: PAINT }, post: { geo: own(candyMerge(post)), mat: PAINT },
+      flame: { geo: own(new THREE.SphereGeometry(0.075, 9, 7).translate(0, 0.9, 0)), mat: own(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })) },
+      drift: { geo: own(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), mat: look({ color: '#ffffff', roughness: 1 }) },
+      crystal: { geo: own(new THREE.OctahedronGeometry(0.5).scale(0.42, 1.5, 0.42).translate(0, 0.55, 0)), mat: look({ color: '#a8e6ff', roughness: 0.15, emissive: '#2a86c8', emissiveIntensity: 0.7, flatShading: true }) },
+      hill: { geo: own(new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0)), mat: look({ color: '#c6d6ff', roughness: 1, flatShading: true }) },
+    };
+    const field = candyField(shapes, out, own, 48), clear = [];   // `clear`: [x, z, how far to keep the woods off]
+    const open = (x, z, room2) => clear.every(([cx, cz, r]) => Math.hypot(cx - x, cz - z) > r + room2);
+
+    const end = routeAt(track.main, track.end), house = { x: end.x + 0.6, z: end.z - 11 }, treeAt = { x: end.x + 8.6, z: end.z - 7.4 };
+    clear.push([house.x, house.z, 9], [treeAt.x, treeAt.z, 6], [end.x + 4, end.z - 1, 7], [treeAt.x, treeAt.z + 8, 7], [treeAt.x, treeAt.z + 14, 7]);   // (nothing between the camera and the tree)
+    for (const s of track.stops) { const f = routeAt(track.main, s); clear.push([f.x, f.z - 5, 11.5], [f.x, f.z + 6, 7.5]); }   // (at a fork, every arch shows)
+    { const f = routeAt(track.main, 14); clear.push([f.x, f.z - 1, 6]); }
+
+    // ----- What there is to see between the forks -----
+    const penguins = [], bears = [];
+    let puff = null;
+    const beside = (k, along, off) => {   // a spot beside the trail, `along` past fork k-1 (or the start), on the side away from any ring
+      const p = routeAt(track.main, (k ? track.stops[k - 1] : 14) + along);
+      let best = null;
+      for (const s of [1, -1]) {
+        const at = { x: p.x + s * off, z: p.z }, far = nearest(at.x, at.z);
+        if (!best || far > best.far + 0.5) best = { ...at, far, side: s };
+      }
+      return best;
+    };
+    const lakeAt = [];
+    forks.forEach((_, k) => {
+      const kind = POLE_LEGS[k % POLE_LEGS.length];
+      if (kind === 'penguins') {   // a frozen lake, and penguins on skates going round it
+        const at = beside(k, 29, 9);
+        const ice = add(new THREE.CircleGeometry(6.4, 40).rotateX(-Math.PI / 2), look({ color: '#8fd2f4', roughness: 0.12, metalness: 0.25, emissive: '#1c5c90', emissiveIntensity: 0.35 }), out, false);
+        ice.position.set(at.x, 0.03, at.z);
+        for (let i = 0; i < 30; i++) {
+          const a = (i / 30) * 6.283;
+          field.put('drift', at.x + Math.cos(a) * 6.5, 0, at.z + Math.sin(a) * 6.5, [0.8 + rnd() * 0.5, 0.2 + rnd() * 0.18, 0.8 + rnd() * 0.4]);
+        }
+        clear.push([at.x, at.z, 8]);
+        lakeAt.push(at);
+        for (let i = 0; i < 5; i++) {
+          const p = made((kit) => {
+            const group = new THREE.Group(), ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 12, 9).scale(sx, sy, sz).translate(x, y, z), scarf = ['#ff5a6a', '#ffc83c', '#6fd08a', '#c48aff', '#ff9a4a'][i];
+            const parts = [[ball(0.24, 0, 0.42, 0, 1, 1.35, 0.95), '#26304e'], [ball(0.2, 0, 0.4, 0.07, 1, 1.35, 0.85), '#ffffff'], [ball(0.165, 0, 0.8, 0), '#26304e'], [ball(0.12, 0, 0.78, 0.065, 1.05, 0.95, 0.8), '#ffffff'], [new THREE.ConeGeometry(0.035, 0.1, 8).rotateX(Math.PI / 2).translate(0, 0.78, 0.2), '#ffa02e'],
+              [new THREE.TorusGeometry(0.145, 0.04, 7, 18).rotateX(Math.PI / 2).translate(0, 0.665, 0), scarf], [new THREE.BoxGeometry(0.07, 0.2, 0.03).rotateZ(0.2).translate(0.1, 0.55, 0.2), scarf]];
+            for (const s of [-1, 1]) parts.push([ball(0.02, s * 0.055, 0.83, 0.148), '#10131c'], [ball(0.05, s * 0.09, 0.09, 0.05, 1, 0.5, 1.5), '#ffa02e'], [new THREE.BoxGeometry(0.014, 0.05, 0.24).translate(s * 0.09, 0.035, 0.05), '#dfe8f4'], [ball(0.07, s * 0.27, 0.45, 0, 0.45, 2.1, 1).rotateZ(s * 0.12), '#26304e']);
+            const mesh = new THREE.Mesh(candyMerge(parts), kit.mat({ vertexColors: true, roughness: 0.6 }));
+            mesh.castShadow = true;
+            group.add(mesh);
+            return { group };
+          });
+          out.add(p.group);
+          penguins.push({ ...p, at, r: 1.6 + (i % 3) * 1.5, phase: (i / 5) * 6.283, way: i % 2 ? 1 : -1 });
+        }
+      } else if (kind === 'bears') {   // polar bears, curled up asleep in the snow in their nightcaps
+        const at = beside(k, 29, 6.6);
+        clear.push([at.x, at.z, 5.5]);
+        [[0, 0, 1.25, 0.5], [1.9, 1.5, 0.72, -0.5]].forEach(([dx, dz, size, turn], i) => {
+          const b = made((kit) => {
+            const group = new THREE.Group(), body = new THREE.Group(), FUR = '#f7f3ea', PAINT2 = kit.mat({ vertexColors: true, roughness: 0.95 }), ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz).translate(x, y, z);
+            const put = (parts, parent) => { const m = new THREE.Mesh(candyMerge(parts), PAINT2); m.castShadow = true; parent.add(m); };
+            put([[ball(0.75, 0, 0.5, -0.2, 1.05, 0.72, 1.25), FUR], [ball(0.13, 0, 0.5, -1.12), FUR]], body);
+            const head = [[ball(0.42, 0, 0.36, 0.95, 1, 0.85, 1), FUR], [ball(0.2, 0, 0.26, 1.33, 1, 0.75, 1), '#fffdf6'], [ball(0.065, 0, 0.33, 1.51, 1.2, 0.8, 0.8), '#2a2430'], [new THREE.ConeGeometry(0.27, 0.62, 14).rotateZ(-0.7).translate(0.24, 0.86, 0.9), ['#5a8af0', '#ff7aa8'][i]], [new THREE.TorusGeometry(0.27, 0.055, 7, 18).rotateX(Math.PI / 2).rotateZ(-0.45).translate(0.06, 0.66, 0.9), '#ffffff'], [ball(0.09, 0.46, 1.08, 0.9), '#ffffff']];
+            for (const s of [-1, 1]) head.push([ball(0.11, s * 0.31, 0.66, 0.82, 1, 1, 0.6), FUR], [new THREE.TorusGeometry(0.055, 0.013, 5, 10, Math.PI).rotateZ(Math.PI).translate(s * 0.16, 0.42, 1.35), '#2a2430'], [ball(0.17, s * 0.42, 0.13, 1.12, 0.9, 0.7, 1.6), FUR]);
+            put(head, group);
+            group.add(body);
+            return { group, body };
+          });
+          b.group.scale.setScalar(size);
+          b.group.position.set(at.x + dx * at.side, 0, at.z + dz);
+          b.group.rotation.y = Math.atan2(-at.side, 0.8) + turn;
+          out.add(b.group);
+          bears.push({ ...b, phase: i * 1.6 });
+        });
+      } else {   // an igloo with a light on inside, and a snowman by its door
+        const at = beside(k, 29, 6.2), group = new THREE.Group(), blocks = [[new THREE.SphereGeometry(1.6, 24, 12, 0, 6.2832, 0, Math.PI / 2), '#eaf2ff'], [new THREE.CylinderGeometry(0.72, 0.72, 1.1, 18, 1, false, 0, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, 1.75), '#dfeaff']];
+        for (const y of [0.4, 0.8, 1.2]) blocks.push([new THREE.TorusGeometry(Math.sqrt(1.6 * 1.6 - y * y) + 0.004, 0.018, 4, 40).rotateX(Math.PI / 2).translate(0, y, 0), '#a9c0ee']);
+        blocks.push([new THREE.SphereGeometry(0.48, 14, 10).translate(2, 0.4, 1.6), '#ffffff'], [new THREE.SphereGeometry(0.33, 14, 10).translate(2, 1.02, 1.6), '#ffffff'], [new THREE.ConeGeometry(0.045, 0.26, 7).rotateX(Math.PI / 2).translate(2, 1.04, 2.02), '#ff8a2e'], [new THREE.TorusGeometry(0.27, 0.06, 6, 18).rotateX(Math.PI / 2).translate(2, 0.78, 1.6), '#e2203a'],
+          ...[-1, 1].map((s) => [new THREE.SphereGeometry(0.035, 7, 5).translate(2 + s * 0.11, 1.12, 1.9), '#1c1c26']), [new THREE.CylinderGeometry(0.2, 0.2, 0.26, 14).translate(2, 1.43, 1.58), '#2a3050'], [new THREE.CylinderGeometry(0.32, 0.32, 0.035, 16).translate(2, 1.31, 1.58), '#2a3050']);
+        const all2 = add(candyMerge(blocks), PAINT, group), door = new THREE.Mesh(own(new THREE.CircleGeometry(0.58, 18, 0, Math.PI)), own(new THREE.MeshBasicMaterial({ color: '#ffb850', toneMapped: false })));
+        all2.receiveShadow = false;
+        door.position.set(0, 0, 2.31);
+        group.add(door);
+        halo('#ffb050', 3.4, group, 0, 0.5, 2.6, 0.5);
+        group.position.set(at.x, 0, at.z);
+        group.rotation.y = Math.atan2(-at.side, 0.9);
+        out.add(group);
+        clear.push([at.x, at.z, 4.4]);
+      }
+    });
+
+    // ----- The arches at each fork, one over each trail, with its shape shining on top -----
+    const arches = forks.map((fork, k) => fork.ways.map((shape, i) => {
+      const loop = track.loops[k][i], route = loop ? loop.route : track.main, at = routeAt(route, track.stops[k] + 8), group = new THREE.Group(), color = POLE_SHAPES[shape][1], canes = [];
+      for (const s of [-1, 1]) {
+        for (let b = 0; b < 8; b++) canes.push([new THREE.CylinderGeometry(0.1, 0.1, 0.3, 9).translate(s * 1.35, 0.15 + b * 0.3, 0), b % 2 ? '#ffffff' : '#d4202f']);
+        canes.push([new THREE.SphereGeometry(0.4, 12, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, 0.6, 1).translate(s * 1.35, 0, 0), '#ffffff']);
+      }
+      for (let b = 0; b < 12; b++) {
+        const a = ((b + 0.5) / 12) * Math.PI;
+        canes.push([new THREE.CylinderGeometry(0.1, 0.1, 0.37, 9).rotateZ(a).translate(Math.cos(a) * 1.35, 2.4 + Math.sin(a) * 0.5, 0), b % 2 ? '#ffffff' : '#d4202f']);
+      }
+      add(candyMerge(canes), PAINT, group);
+      const sign = new THREE.Mesh(own(flat(shape, 0.92)), own(new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false })));
+      sign.position.y = 3.95;
+      group.add(sign);
+      const shine = halo(color, 4.4, group, 0, 3.95, -0.3, 0.42);
+      group.position.set(at.x, 0, at.z);
+      group.rotation.y = -at.h * 0.55;
+      out.add(group);
+      clear.push([at.x, at.z, 2.6]);
+      return { group, sign, shine, k, i, right: i === fork.right, spot: V(at.x, 3.95, at.z) };
+    }));
+    const signs = arches.flat();
+
+    // ----- Santa's workshop, its door facing +z (the way the sled comes) -----
+    const home = new THREE.Group(), WIN = look({ color: '#ffe29a', emissive: '#ffb23c', emissiveIntensity: 1.25 });
+    home.position.set(house.x, 0, house.z);
+    out.add(home);
+    {
+      const RED = '#a8323a', BEAM = '#5e3420', SNOW2 = '#f6faff', walls = [], W = 9.4, D = 6.4, H = 3.1, PEAK = 6.3;
+      const front = new THREE.Shape([[-W / 2, 0], [-1.05, 0], [-1.05, 2.05], [1.05, 2.05], [1.05, 0], [W / 2, 0], [W / 2, H], [0, PEAK], [-W / 2, H]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const wall = (z) => new THREE.ExtrudeGeometry(front, { depth: 0.24, bevelEnabled: false }).translate(0, 0, z);
+      walls.push([wall(D / 2 - 0.24), RED], [wall(-D / 2), RED], [new THREE.BoxGeometry(0.24, H, D).translate(-W / 2 + 0.12, H / 2, 0), RED], [new THREE.BoxGeometry(0.24, H, D).translate(W / 2 - 0.12, H / 2, 0), RED]);
+      for (const x of [-W / 2 + 0.1, -1.2, 1.2, W / 2 - 0.1]) walls.push([new THREE.BoxGeometry(0.26, x * x > 4 ? H : 2.2, 0.16).translate(x, (x * x > 4 ? H : 2.2) / 2, D / 2 + 0.05), BEAM]);
+      walls.push([new THREE.BoxGeometry(2.66, 0.26, 0.18).translate(0, 2.2, D / 2 + 0.05), BEAM], [new THREE.BoxGeometry(W, 0.2, 0.14).translate(0, H, D / 2 + 0.05), BEAM]);
+      const pitch = Math.atan2(PEAK - H, W / 2), long = Math.hypot(PEAK - H, W / 2) + 0.75;
+      for (const s of [-1, 1]) {
+        walls.push([new THREE.BoxGeometry(long, 0.42, D + 1.3).rotateZ(-s * pitch).translate(s * (W / 4 + 0.22), (PEAK + H) / 2 + 0.1, 0), SNOW2]);
+        for (let i = 0; i < 9; i++) walls.push([new THREE.ConeGeometry(0.07, 0.3 + (i % 3) * 0.14, 6).rotateX(Math.PI).translate(s * (0.5 + i * 0.56), PEAK - 0.34 - (0.5 + i * 0.56) * Math.tan(pitch) + 0.02, D / 2 + 0.6), '#cfe6ff']);   // icicles
+      }
+      walls.push([new THREE.BoxGeometry(0.95, 2.4, 0.95).translate(-2.7, 5.6, -0.6), '#8a4a3c'], [new THREE.BoxGeometry(1.15, 0.3, 1.15).translate(-2.7, 6.9, -0.6), SNOW2]);
+      for (const s of [-1, 1]) for (const [x, w] of [[2.35, 1.1], [3.75, 0.9]]) walls.push([new THREE.BoxGeometry(w + 0.2, 0.14, 0.3).translate(s * x, 0.93, D / 2 + 0.1), SNOW2], [new THREE.BoxGeometry(0.06, 1.1, 0.08).translate(s * x, 1.55, D / 2 + 0.09), BEAM], [new THREE.BoxGeometry(w, 0.06, 0.08).translate(s * x, 1.55, D / 2 + 0.09), BEAM]);
+      for (const s of [-1, 1]) for (let b = 0; b < 9; b++) walls.push([new THREE.CylinderGeometry(0.13, 0.13, 0.28, 10).translate(s * 1.75, 0.14 + b * 0.28, D / 2 + 1), b % 2 ? '#ffffff' : '#2f9a5a']);
+      add(candyMerge(walls), PAINT, home);
+      const panes = [];
+      for (const s of [-1, 1]) for (const [x, w] of [[2.35, 1.1], [3.75, 0.9]]) panes.push([new THREE.BoxGeometry(w, 1.1, 0.05).translate(s * x, 1.55, D / 2 + 0.03), '#ffffff']);
+      panes.push([new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20).rotateX(Math.PI / 2).translate(0, 4.75, D / 2 + 0.03), '#ffffff']);
+      add(candyMerge(panes), WIN, home, false);
+      for (const [x, y, s] of [[-3, 1.4, 5], [3, 1.4, 5], [0, 4.7, 3]]) halo('#ffb050', s, home, x, y, D / 2 + 0.5, 0.35);
+      const board = makeCanvas(1024, 160), g = board.getContext('2d');
+      g.fillStyle = '#6a3a20';
+      g.beginPath();
+      g.roundRect(4, 4, 1016, 152, 44);
+      g.fill();
+      g.strokeStyle = '#f2c444';
+      g.lineWidth = 10;
+      g.stroke();
+      g.fillStyle = '#fff3d0';
+      g.font = `700 88px ${storyFont}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('Santa’s Workshop', 512, 86);
+      const words = own(new THREE.CanvasTexture(board));
+      words.colorSpace = THREE.SRGBColorSpace;
+      const sign = new THREE.Mesh(own(new THREE.PlaneGeometry(4.6, 0.72)), look({ map: words, transparent: true, emissive: '#ffffff', emissiveMap: words, emissiveIntensity: 0.45 }));
+      sign.position.set(0, 3.55, D / 2 + 0.16);
+      home.add(sign);
+    }
+    const doors = [-1, 1].map((s) => {   // hinged at the sides; behind them, warm light
+      const hinge = new THREE.Group();
+      hinge.position.set(s * 1.05, 0, 3.12);
+      add(candyMerge([[new THREE.BoxGeometry(1.04, 2.05, 0.1).translate(-s * 0.52, 1.025, 0), '#2f7a4a'], [new THREE.BoxGeometry(0.74, 0.7, 0.13).translate(-s * 0.52, 1.45, 0), '#3f9a5e'], [new THREE.BoxGeometry(0.74, 0.7, 0.13).translate(-s * 0.52, 0.55, 0), '#3f9a5e'],
+        [new THREE.SphereGeometry(0.06, 8, 6).translate(-s * 0.92, 1, 0.1), '#f2c444'], [new THREE.TorusGeometry(0.25, 0.07, 7, 18).translate(-s * 0.52, 1.45, 0.12), '#1f5a30'], [new THREE.SphereGeometry(0.06, 8, 6).translate(-s * 0.52, 1.22, 0.19), '#e2203a']]), PAINT, hinge);
+      home.add(hinge);
+      return hinge;
+    });
+    const within = new THREE.Mesh(own(new THREE.PlaneGeometry(2.1, 2.05).translate(0, 1.025, 2.8)), own(new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false, fog: false })));
+    home.add(within);
+    puff = Array.from({ length: 6 }, () => {
+      const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glow, color: '#dfe6ff', transparent: true, opacity: 0.3, depthWrite: false })));
+      home.add(s);
+      return s;
+    });
+
+    // ----- Santa's tree -----
+    const TALL = 8.2, tree = new THREE.Group(), bulbs = [], bulbMats = ['#ff5a6a', '#ffd23c', '#5cc8ff', '#8fe87a'].map((c) => own(new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: false })));
+    tree.position.set(treeAt.x, 0, treeAt.z);
+    out.add(tree);
+    {
+      const boughs = [[new THREE.CylinderGeometry(0.28, 0.36, 1, 10).translate(0, 0.5, 0), '#5a3a28']], sets = bulbMats.map(() => []);
+      for (let k = 0; k < 7; k++) {
+        const r = 2.6 - k * 0.35, y = 0.7 + k * 1.02, tall = 1.75 - k * 0.04, bough = new THREE.ConeGeometry(r, tall, 22, 1), p = bough.attributes.position;
+        for (let i = 0; i < p.count; i++) {   // a jagged, drooping hem
+          const far = Math.hypot(p.getX(i), p.getZ(i));
+          if (p.getY(i) < 0 && far > 0.01 && Math.round((Math.atan2(p.getX(i), p.getZ(i)) / 6.2832) * 22) % 2) p.setXYZ(i, p.getX(i) * 0.86, p.getY(i) + 0.16, p.getZ(i) * 0.86);
+        }
+        bough.computeVertexNormals();
+        boughs.push([bough.translate(0, y + tall / 2, 0), k % 2 ? '#1f7a4c' : '#1a6a42'], [new THREE.ConeGeometry(r * 0.56, tall * 0.56, 18, 1, true).translate(0, y + tall * 0.73, 0), '#eef5ff']);
+        const n = 14 - k * 1.5;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * 6.2832 + k * 0.7;
+          sets[(i + k) % 4].push([new THREE.SphereGeometry(0.095, 8, 6).translate(Math.sin(a) * r * 0.86, y + 0.2, Math.cos(a) * r * 0.86), '#ffffff']);
+        }
+      }
+      [['#d8232f', -1.5, 2.6, 0.7], ['#3f8be0', 1.3, 2.8, 0.8], ['#f2c230', 0, 3.1, 0.55], ['#8a5ae0', 2.5, 1.9, 0.6], ['#2f9a5a', -2.6, 1.7, 0.65]].forEach(([c, x, z, s]) => boughs.push([new THREE.BoxGeometry(s, s * 0.8, s).translate(x, s * 0.4, z), c], [new THREE.BoxGeometry(s * 1.03, s * 0.83, s * 0.2).translate(x, s * 0.41, z), '#fff3d0'], [new THREE.BoxGeometry(s * 0.2, s * 0.83, s * 1.03).translate(x, s * 0.41, z), '#fff3d0']));
+      add(candyMerge(boughs), look({ vertexColors: true, side: THREE.DoubleSide }), tree);
+      sets.forEach((set, i) => bulbs.push(add(candyMerge(set), bulbMats[i], tree, false)));
+    }
+    const star = new THREE.Group(), starShine = halo('#ffe27a', 2, star, 0, 0, 0, 0.7);
+    star.add(new THREE.Mesh(own(flat('star', 0.42)), own(new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffb820', emissiveIntensity: 1.3, roughness: 0.3 }))));
+    out.add(star);
+
+    // ----- The way in: Santa's sleigh in the snow, and Santa -----
+    const parked = made(buildSleigh3d), santa = made((kit) => buildSanta3d(kit, true));
+    parked.santa.visible = false;   // (he's got down)
+    out.add(parked.group);
+    scene.add(santa.group);
+
+    // ----- The sled, the girls and the kitten on it, and the dogs -----
+    const holder = new THREE.Group(), sled = made(buildDogSled3d), kitten = made(buildDinah3d);
+    holder.rotation.order = 'YXZ';
+    holder.add(sled.group);
+    out.add(holder);
+    const cast = [{ who: lead, size: 1 }, ...FOLLOWERS[lead]].map(({ who, size }) => ({ who, size, girl: buildAlice3d(GIRLS[who]) }));
+    scene.add(kitten.group, ...cast.map((c) => { c.girl.group.scale.setScalar(c.size); return c.girl.group; }));
+    const dogs = [[2, -1], [2, 1], [2.95, -1], [2.95, 1], [3.9, -1], [3.9, 1]].map(([ahead, s], i) => {
+      const dog = made((kit) => buildHusky3d(kit, ['#5b6478', '#8a6a52', '#3a4256', '#9aa3b8', '#6a5a50', '#4a5570'][i], i * 1.3));
+      out.add(dog.group);
+      return { ...dog, ahead, across: s * 0.26 };
+    });
+    const lines = [-1, 1].map(() => {
+      const line = new THREE.Line(own(new THREE.BufferGeometry()).setFromPoints([0, 1, 2, 3].map(() => V(0, 0, 0))), own(new THREE.LineBasicMaterial({ color: '#c8382f' })));
+      line.frustumCulled = false;
+      out.add(line);
+      return line;
+    });
+
+    // ----- The woods, now that everything else has its place -----
+    const zEnd = end.z - 40, xs = track.main.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    for (let i = 0; i < track.main.length; i += 3) {   // thick either side of the trail
+      const p = track.main[i], s = i % 2 ? 1 : -1;
+      for (let j = 0; j < 2; j++) {
+        const x = p.x + (j ? -s : s) * (4 + rnd() * rnd() * 30), z = p.z + rnd() * 3, size = 1.7 + rnd() * 2.6;
+        if (nearest(x, z) > 2.7 + size * 0.42 && open(x, z, size * 0.3)) field.put('pine', x, 0, z, [size, size * (1 + rnd() * 0.4), size], rnd() * 6, ['#ffffff', '#dfe9ff', '#eafff4'][i % 3]);
+      }
+      if (i % 9 === 0) {
+        const x = p.x + s * (2.4 + rnd() * 9), z = p.z;
+        if (nearest(x, z) > 2.2 && open(x, z, 1)) { if (rnd() < 0.55) field.put('drift', x, -0.05, z, [1 + rnd() * 1.6, 0.3 + rnd() * 0.5, 0.9 + rnd()], rnd() * 6); else for (let c = 0; c < 3; c++) field.put('crystal', x + (rnd() - 0.5) * 0.8, 0, z + (rnd() - 0.5) * 0.8, 0.6 + rnd() * 0.9, rnd() * 6, '#ffffff', (rnd() - 0.5) * 0.6); }
+      }
+    }
+    for (let i = 24; i < track.main.length - 16; i += 13) {   // lanterns along the right... and the wrong trails, alike
+      const p = track.main[i], q = track.main[i + 1], d = Math.hypot(q.x - p.x, q.z - p.z), s = i % 2 ? 1 : -1, x = p.x - ((q.z - p.z) / d) * s * 1.6, z = p.z + ((q.x - p.x) / d) * s * 1.6;
+      if (nearest(x, z) > 1.4 && open(x, z, 0)) { field.put('post', x, 0, z); field.put('flame', x, 0, z, 1, 0, ['#ffd27a', '#ff9ad0', '#8fe0ff'][i % 3]); }
+    }
+    for (const r of rings) for (let i = 22; i < r.length - 6; i += 13) {
+      const p = r[i], q = r[i + 1], d = Math.hypot(q.x - p.x, q.z - p.z), s = i % 2 ? 1 : -1, x = p.x - ((q.z - p.z) / d) * s * 1.6, z = p.z + ((q.x - p.x) / d) * s * 1.6;
+      if (nearest(x, z) > 1.4 && open(x, z, 0)) { field.put('post', x, 0, z); field.put('flame', x, 0, z, 1, 0, ['#ffd27a', '#ff9ad0', '#8fe0ff'][i % 3]); }
+    }
+    for (let i = 0; i < 46; i++) {   // far white mountains, all the way along
+      const s = i % 2 ? 1 : -1, z = 60 - (i / 46) * (60 - zEnd + 90), size = 20 + rnd() * 26;
+      field.put('hill', xMid + s * (74 + rnd() * 24), -1, z, [size, size * (0.5 + rnd() * 0.35), size], rnd() * 6);
+    }
+    for (let i = 0; i < 9; i++) { const size = 26 + rnd() * 20; field.put('hill', xMid + (i - 4) * 26, -1, zEnd - 62 - rnd() * 14, [size, size * 0.6, size], rnd() * 6); }
+    field.done(false);
+    out.traverse((o) => { if (o.isInstancedMesh && o.geometry === shapes.pine.geo) o.castShadow = true; });
+
+    // ----- Inside the workshop: a room 11 across, its back wall at z = -3.6, the toy machine in the middle of it -----
+    const elves = [], cogs = [], toys = [], belt = { y: 0.86, from: 2.1, to: 5.8, z: -1.75 };
+    let train = null, fire = null, lampMat = null;
+    room.visible = false;
+    {
+      const plank = (a, b, n, across) => own(new THREE.CanvasTexture((() => {
+        const c = makeCanvas(512, 512), g = c.getContext('2d'), r2 = seeded(77);
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = `#${new THREE.Color(a).lerp(new THREE.Color(b), r2()).getHexString()}`;
+          const w = 512 / n;
+          if (across) g.fillRect(0, i * w, 512, w); else g.fillRect(i * w, 0, w, 512);
+          g.fillStyle = 'rgba(40, 18, 6, .45)';
+          if (across) g.fillRect(0, i * w, 512, 3); else g.fillRect(i * w, 0, 3, 512);
+        }
+        return c;
+      })()));
+      const floorMap = plank('#c08a52', '#a87240', 10, true), wallMap = plank('#a0623a', '#8a5230', 9, false);
+      for (const m of [floorMap, wallMap]) m.colorSpace = THREE.SRGBColorSpace;
+      const WALL = look({ map: wallMap, roughness: 0.95 });
+      const floor = add(new THREE.PlaneGeometry(13, 11).rotateX(-Math.PI / 2), look({ map: floorMap, roughness: 0.75 }), room, false);
+      floor.position.z = 1.6;
+      add(new THREE.PlaneGeometry(13, 5.4).translate(0, 2.7, -3.6), WALL, room, false);
+      for (const s of [-1, 1]) add(new THREE.PlaneGeometry(11, 5.4).rotateY(-s * Math.PI / 2).translate(s * 6.2, 2.7, 1.6), WALL, room, false);
+      const parts = [], box = (w, h, d, x, y, z, c) => parts.push([new THREE.BoxGeometry(w, h, d).translate(x, y, z), c]), DARK = '#5e3420';
+      for (const x of [-4.2, 0, 4.2]) add(new THREE.BoxGeometry(0.28, 0.3, 9).translate(x, 4.75, 0.6), look({ color: '#7a4a2c' }), room, false);   // (no shadows from up there)
+      add(new THREE.PlaneGeometry(13, 11).rotateX(Math.PI / 2).translate(0, 4.95, 1.6), look({ color: '#8a5a38', emissive: '#4a2a14', emissiveIntensity: 0.5 }), room, false);
+      box(13, 0.26, 0.2, 0, 4.35, -3.5, DARK);
+      const TOYS = ['#e2404a', '#ffc83c', '#3f9ae8', '#5fc06a', '#b07af0', '#ff8ab4'];
+      for (const s of [-1, 1]) for (const y of [1.55, 2.45, 3.35]) {   // shelves of toys either side
+        box(2.9, 0.09, 0.62, s * 4.5, y, -3.25, DARK);
+        for (let i = 0; i < 6; i++) {
+          const x = s * 4.5 - 1.2 + i * 0.48, c = TOYS[(i * 5 + Math.round(y * 3)) % 6], roll = (i + Math.round(y)) % 4;
+          if (roll === 0) parts.push([new THREE.SphereGeometry(0.17, 12, 9).translate(x, y + 0.21, -3.2), c]);
+          else if (roll === 1) { box(0.3, 0.3, 0.3, x, y + 0.19, -3.2, c); box(0.32, 0.31, 0.07, x, y + 0.19, -3.2, '#fff3d0'); }
+          else if (roll === 2) parts.push([new THREE.SphereGeometry(0.13, 10, 8).translate(x, y + 0.17, -3.2), '#a8703c'], [new THREE.SphereGeometry(0.1, 10, 8).translate(x, y + 0.36, -3.18), '#a8703c'], ...[-1, 1].map((e) => [new THREE.SphereGeometry(0.04, 7, 5).translate(x + e * 0.075, y + 0.45, -3.18), '#8a5a30']), [new THREE.SphereGeometry(0.045, 7, 5).translate(x, y + 0.34, -3.09), '#e8c89a']);
+          else parts.push([new THREE.ConeGeometry(0.15, 0.36, 12).translate(x, y + 0.22, -3.2), c], [new THREE.SphereGeometry(0.06, 7, 5).translate(x, y + 0.42, -3.2), '#fff3d0']);
+        }
+      }
+      for (let i = 0; i < 72; i++) {   // a garland along the beam, with lights in it
+        const x = -6 + i * 0.169, y = 4.16 - 0.26 * Math.sin(((i % 18) / 18) * Math.PI);
+        parts.push(i % 6 === 3 ? [new THREE.SphereGeometry(0.075, 8, 6).translate(x, y - 0.06, -3.16), TOYS[(i / 3 | 0) % 6]] : [new THREE.SphereGeometry(0.125, 7, 5).translate(x, y, -3.32), i % 2 ? '#1f7a42' : '#2a8a50']);
+      }
+      // The toy machine: a brass-bound red box with a funnel, pipes, and a belt out to the right.
+      box(4.1, 0.3, 1.5, 0, 0.15, -2.5, '#6a4a80');
+      box(3.7, 2.3, 1.2, 0, 1.4, -2.55, '#d43a48');
+      for (const x of [-1.85, 1.85]) box(0.16, 2.3, 1.26, x, 1.4, -2.55, '#f2c444');
+      for (const y of [0.33, 2.5]) box(3.86, 0.14, 1.28, 0, y, -2.55, '#f2c444');
+      parts.push([new THREE.CylinderGeometry(0.72, 0.24, 0.72, 20).translate(-0.95, 2.95, -2.55), '#f2c444'], [new THREE.CylinderGeometry(0.66, 0.66, 0.05, 20).translate(-0.95, 3.3, -2.55), '#7a5a20'],
+        [new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0.9, 2.5, -2.55), V(0.9, 3.15, -2.55), V(1.7, 3.4, -2.55), V(2.35, 3.1, -2.55), V(2.35, 1.5, -2.55)]), 30, 0.13, 9), '#5cc8ff'], [new THREE.CylinderGeometry(0.3, 0.3, 0.6, 14).translate(2.35, 1.3, -2.55), '#8a5ae0']);
+      box(belt.to - belt.from + 0.4, 0.14, 0.72, (belt.from + belt.to) / 2, belt.y - 0.08, belt.z, '#3a3448');
+      for (let i = 0; i < 4; i++) box(0.12, belt.y - 0.15, 0.6, belt.from + 0.3 + i * 1.15, (belt.y - 0.15) / 2, belt.z, '#f2c444');
+      box(0.8, 0.9, 0.8, 2.35, 1.05, -1.95, '#8a5ae0');
+      box(0.06, 0.62, 0.62, 2.76, 1.2, -1.95, '#2a2038');
+      // The fireplace, on the left.
+      box(0.7, 2.2, 2.3, -5.85, 1.1, 0.2, '#8a5a50');
+      box(0.8, 0.22, 2.7, -5.8, 2.25, 0.2, DARK);
+      box(0.72, 1.2, 1.3, -5.83, 0.6, 0.2, '#24140f');
+      [['#e2203a', -0.7], ['#2f9a5a', 0], ['#3f8be0', 0.7]].forEach(([c, z]) => { box(0.08, 0.42, 0.18, -5.36, 1.9, 0.2 + z, c); box(0.1, 0.12, 0.2, -5.36, 2.12, 0.2 + z, '#ffffff'); box(0.09, 0.15, 0.3, -5.36, 1.68, 0.26 + z, c); });
+      add(candyMerge(parts), PAINT, room);
+      add(new THREE.CircleGeometry(2.3, 36).rotateX(-Math.PI / 2).scale(1.35, 1, 0.8).translate(0.1, 0.012, 1.5), look({ color: '#b83a4a', roughness: 1 }), room, false);
+      add(new THREE.CircleGeometry(1.95, 36).rotateX(-Math.PI / 2).scale(1.35, 1, 0.8).translate(0.1, 0.018, 1.5), look({ color: '#e8c08a', roughness: 1 }), room, false);
+      fire = halo('#ff8a30', 2.2, room, -5.3, 0.55, 0.2, 0.8);
+      const GEMS = ['#ff5a6a', '#ffd23c', '#5cc8ff', '#8fe87a'];
+      lampMat = GEMS.map((c) => own(new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0, roughness: 0.3 })));
+      for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(own(new THREE.SphereGeometry(0.075, 9, 7)), lampMat[i % 4]); m.position.set(-1.6 + i * 0.4, 2.5, -1.88); room.add(m); }
+      // The gears on its front, each on its peg.
+      const n = game.pole.pegs.length, gap = 3.2 / n;
+      game.pole.pegs.forEach((size, i) => {
+        const r = 0.24 + (size / (n - 1)) * 0.27, teeth = 8 + size * 2, s = new THREE.Shape(), group = new THREE.Group();
+        for (let t = 0; t < teeth * 4; t++) { const a = (t / (teeth * 4)) * 6.2832, R = t % 4 < 2 ? r : r * 0.82; s[t ? 'lineTo' : 'moveTo'](Math.cos(a) * R, Math.sin(a) * R); }
+        const gear = new THREE.Mesh(own(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false })), look({ color: GEAR_TINTS[size], emissive: GEAR_TINTS[size], emissiveIntensity: 0.35, roughness: 0.4 }));
+        const ring = new THREE.Mesh(own(new THREE.TorusGeometry(r, 0.022, 6, 30)), own(new THREE.MeshBasicMaterial({ color: '#ffe9a0', toneMapped: false })));
+        gear.add(new THREE.Mesh(own(new THREE.CylinderGeometry(r * 0.28, r * 0.28, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, 0.06)), look({ color: '#fff3d0' })));
+        group.position.set(-1.6 + gap * (i + 0.5), 1.42 + (i % 2 ? 0.28 : -0.2), -1.93);
+        group.add(gear, ring);
+        room.add(group);
+        cogs.push({ gear, ring, i, way: i % 2 ? 1 : -1, r, on: 0 });
+      });
+      // The toys it makes, riding out along the belt.
+      for (let i = 0; i < 5; i++) {
+        const c = TOYS[i], g = new THREE.Group(), bits = i % 5 === 0
+          ? [[new THREE.SphereGeometry(0.17, 12, 9).translate(0, 0.17, 0), '#b87a42'], [new THREE.SphereGeometry(0.13, 12, 9).translate(0, 0.42, 0.02), '#b87a42'], ...[-1, 1].flatMap((s) => [[new THREE.SphereGeometry(0.05, 8, 6).translate(s * 0.1, 0.53, 0), '#9a6030'], [new THREE.SphereGeometry(0.06, 8, 6).translate(s * 0.16, 0.2, 0.08), '#9a6030'], [new THREE.SphereGeometry(0.015, 6, 5).translate(s * 0.045, 0.45, 0.14), '#1c1210']]), [new THREE.SphereGeometry(0.05, 8, 6).translate(0, 0.39, 0.12), '#f0d4a8']]
+          : i === 1 ? [[new THREE.SphereGeometry(0.2, 14, 10).translate(0, 0.2, 0), c], [new THREE.TorusGeometry(0.2, 0.022, 6, 22).translate(0, 0.2, 0), '#ffffff']]
+            : i === 2 ? [[new THREE.CylinderGeometry(0.19, 0.19, 0.24, 16).translate(0, 0.12, 0), c], [new THREE.TorusGeometry(0.19, 0.022, 6, 20).rotateX(Math.PI / 2).translate(0, 0.24, 0), '#f2c444'], [new THREE.TorusGeometry(0.19, 0.022, 6, 20).rotateX(Math.PI / 2), '#f2c444'], [new THREE.CylinderGeometry(0.18, 0.18, 0.01, 16).translate(0, 0.25, 0), '#ffffff']]
+              : [[new THREE.BoxGeometry(0.34, 0.3, 0.34).translate(0, 0.15, 0), c], [new THREE.BoxGeometry(0.35, 0.31, 0.08).translate(0, 0.155, 0), '#fff3d0'], [new THREE.BoxGeometry(0.08, 0.31, 0.35).translate(0, 0.155, 0), '#fff3d0'], [new THREE.TorusGeometry(0.06, 0.02, 6, 12).translate(-0.05, 0.36, 0), '#fff3d0'], [new THREE.TorusGeometry(0.06, 0.02, 6, 12).translate(0.05, 0.36, 0), '#fff3d0']];
+        add(candyMerge(bits), PAINT, g);
+        room.add(g);
+        toys.push(g);
+      }
+      // A toy train on a track round the rug.
+      const loop = [0, 1].map((k) => new THREE.Mesh(own(new THREE.TorusGeometry(1, 0.012, 5, 60).rotateX(Math.PI / 2)), look({ color: '#8a8fa8', metalness: 0.5, roughness: 0.4 })));
+      loop.forEach((m, k) => { m.scale.set(3.35 + k * 0.14, 1, 2.05 + k * 0.14); m.position.set(0.1, 0.03, 1.5); room.add(m); });
+      train = [['#e2404a', true], ['#3f9ae8'], ['#5fc06a'], ['#ffc83c']].map(([c, engine]) => {
+        const g = new THREE.Group(), bits = engine
+          ? [[new THREE.BoxGeometry(0.24, 0.1, 0.5).translate(0, 0.12, 0), '#2a2a3a'], [new THREE.CylinderGeometry(0.1, 0.1, 0.3, 12).rotateX(Math.PI / 2).translate(0, 0.25, 0.08), c], [new THREE.BoxGeometry(0.24, 0.28, 0.17).translate(0, 0.3, -0.15), c], [new THREE.CylinderGeometry(0.045, 0.03, 0.14, 9).translate(0, 0.4, 0.17), '#f2c444'], [new THREE.BoxGeometry(0.28, 0.03, 0.22).translate(0, 0.45, -0.15), '#f2c444']]
+          : [[new THREE.BoxGeometry(0.24, 0.17, 0.36).translate(0, 0.2, 0), c], [new THREE.SphereGeometry(0.09, 9, 7).translate(0, 0.32, 0.06), '#fff3d0'], [new THREE.BoxGeometry(0.12, 0.12, 0.12).rotateY(0.5).translate(0, 0.33, -0.09), '#ff8ab4']];
+        for (const s of [-1, 1]) for (const z of [-0.12, 0.12]) bits.push([new THREE.CylinderGeometry(0.055, 0.055, 0.03, 10).rotateZ(Math.PI / 2).translate(s * 0.13, 0.07, z), '#2a2a3a']);
+        add(candyMerge(bits), PAINT, g);
+        room.add(g);
+        return g;
+      });
+      [['#2f9a5a', -2.95, -1.15, 0.5], ['#3f8be0', 2.95, -0.75, -0.55], ['#c8327a', -4.1, 0.5, 0.9]].forEach(([c, x, z, turn], i) => {
+        const elf = made((kit) => buildElf3d(kit, c, i * 2.1));
+        elf.group.position.set(x, 0, z);
+        elf.group.rotation.y = turn;
+        elf.group.scale.setScalar(1.15);
+        room.add(elf.group);
+        elves.push(elf);
+      });
+    }
+
+    const veil = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ color: '#fff3d8', transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })));
+    veil.position.z = -0.2;
+    veil.renderOrder = 10;
+    camera.add(veil);
+
+    // The sparkles round her as she floats up with the star.
+    const DUST = 90, dustAt = Array.from({ length: DUST }, () => ({ born: -1e9, x: 0, y: -99, z: 0 })), dust = own(new THREE.BufferGeometry());
+    dust.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DUST * 3).fill(-99), 3));
+    const sparkle = new THREE.Points(dust, own(new THREE.PointsMaterial({ map: glow, color: '#ffe9a0', size: 0.26, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })));
+    sparkle.frustumCulled = false;
+    out.add(sparkle);
+
+    // ----- Every frame -----
+    const eye = V(0, 3, 0), aim = V(0, 1, -4), wantEye = V(0, 0, 0), wantAim = V(0, 0, 0), tmp = V(0, 0, 0), heads = {}, startSpot = routeAt(track.main, 14);
+    let fresh = true, aspect = 0, dusted = 0, was = '';
+    const seatOn = (group, x, y, z) => group.position.set(x, y, z).applyEuler(holder.rotation).add(holder.position);
+    const update = (p, dt, width, height) => {
+      const now = p.clock, sec = now / 1000, t = now - p.since, inside = ['inside', 'mend', 'mended', 'out'].includes(p.mode), tall = width < height;
+      const outdoors = ['tree', 'ready', 'star', 'lit'].includes(p.mode), running = Math.min(1, p.speed / 5);
+      if (width / height !== aspect) {
+        aspect = width / height;
+        camera.aspect = aspect;
+        camera.fov = tall ? 72 : 56;
+        camera.updateProjectionMatrix();
+      }
+      if (was !== (inside ? 'in' : outdoors ? 'tree' : 'out')) { was = inside ? 'in' : outdoors ? 'tree' : 'out'; fresh = true; }
+      out.visible = !inside;
+      room.visible = inside;
+      const ease = fresh ? 1 : Math.min(1, dt * 3.2);
+
+      const m = routeAt(p.route, p.s), calm = CALM_MOTION ? 0.25 : 1;
+      holder.position.set(m.x, 0.02 + 0.012 * Math.sin(sec * 17) * running * calm, m.z);
+      holder.rotation.set(0.012 * Math.sin(sec * 11) * running * calm, Math.PI - m.h, 0.02 * Math.sin(sec * 7) * running * calm);
+      const mood = 'happy';
+
+      if (!inside) {   // ----- outside -----
+        const k = game.pole.at;
+        moonlight.color.set('#cdd9ff');
+        moonlight.intensity = 2.1;
+        hemi.color.set('#9fb4ff');
+        hemi.groundColor.set('#6a7cc0');
+        hemi.intensity = 1.75 + 0.5 * p.burst;
+        scene.fog.color.copy(NIGHT);
+        scene.fog.near = 26;
+        scene.fog.far = 120;
+        const near = Math.min(1, Math.max(0, (p.s - track.end + 14) / 10));   // the sled's own lanterns, then the light from the workshop
+        if (outdoors) lamp.position.set(treeAt.x - 0.5, 2.6, treeAt.z + 6.4);
+        else lamp.position.set(holder.position.x + (house.x - holder.position.x) * near + Math.sin(m.h) * 0.6 * (1 - near) + (p.mode === 'meet' ? 1.6 : 0), 1.7 + 0.8 * near, holder.position.z + (house.z + 6 - holder.position.z) * near - Math.cos(m.h) * 0.6 * (1 - near));
+        lamp.intensity = 9 + 17 * near + (outdoors ? 12 : 0);
+        const focus = outdoors ? tmp.set(treeAt.x - 1.5, 0, treeAt.z + 3) : holder.position;
+        moonlight.target.position.copy(focus);
+        moonlight.position.set(focus.x - 9, 17, focus.z + 8);
+        ground.position.set(focus.x, 0, focus.z);
+        for (const { group, ahead, across, animate } of dogs) {
+          const q = routeAt(p.route, p.s + ahead);
+          group.position.set(q.x + Math.cos(q.h) * across, 0, q.z + Math.sin(q.h) * across);
+          group.rotation.y = Math.PI - q.h;
+          animate(now, running * (CALM_MOTION ? 0.5 : 1));
+        }
+        lines.forEach((line, i) => {
+          const pos = line.geometry.attributes.position, from = tmp.set((i ? -1 : 1) * 0.2, 0.42, 1.14).applyEuler(holder.rotation).add(holder.position);
+          pos.setXYZ(0, from.x, from.y, from.z);
+          for (let j = 0; j < 3; j++) { const d = dogs[j * 2 + i].group.position; pos.setXYZ(j + 1, d.x, 0.44, d.z); }
+          pos.needsUpdate = true;
+        });
+        for (const { group, at, r, phase, way } of penguins) {   // round and round on the ice, leaning in
+          const a = phase + way * sec * (1.5 / r) * calm;
+          group.position.set(at.x + Math.cos(a) * r, 0.03, at.z + Math.sin(a) * r);
+          group.rotation.set(0, (way > 0 ? 0 : Math.PI) - a, way * 0.14 + 0.1 * Math.sin(sec * 4 + phase));
+        }
+        for (const { body, phase } of bears) { const b = 1 + 0.035 * Math.sin(sec * 1.3 + phase); body.scale.set(b, 1 + (b - 1) * 1.8, b); }
+        const waited = p.mode === 'fork' && el.trails.classList.contains('hint');
+        for (const a of signs) {
+          const live = a.k === k && p.mode === 'fork', beat = live ? 1 + 0.07 * Math.sin(sec * 3 + a.i) : 1, big = live && waited && a.right ? 1.22 + 0.16 * Math.sin(sec * 6) : beat;
+          a.sign.scale.setScalar(big);
+          a.sign.rotation.y = 0.35 * Math.sin(sec * 1.1 + a.i * 1.7) * calm;
+          a.shine.material.opacity = live && waited && a.right ? 0.95 : live ? 0.55 : 0.4;
+          a.group.visible = Math.abs(a.spot.z - m.z) < 130;
+        }
+        // The northern lights, and their shape over the fork ahead.
+        lights.time.value = sec * (CALM_MOTION ? 0.3 : 1);
+        lights.burst.value = p.burst;
+        lights.power.value = 1 - 0.45 * p.look;   // (dimmer while they draw, so the shape stands out)
+        const coming = k < track.stops.length && !p.loop && p.s > track.stops[k] - 25 && ['ride', 'fork'].includes(p.mode);
+        p.look += ((coming ? 1 : 0) - p.look) * Math.min(1, dt * 1.6);
+        p.seen = coming ? p.seen + dt : 0;
+        for (const f of figures.values()) f.group.visible = false;
+        if (coming) {
+          const f = figure(forks[k].sky), drawn = Math.min(1, Math.max(0, p.seen - 0.4) / 3.2), full = smooth01((p.seen - 3.2) / 0.8), shimmer = 0.85 + 0.15 * Math.sin(sec * 3.1);
+          f.group.visible = true;
+          f.line.geometry.setDrawRange(0, Math.floor((f.count * drawn) / 36) * 36);
+          f.fill.material.opacity = 0.8 * full * shimmer;
+          f.shine.material.opacity = 0.42 * full * shimmer;
+          f.spark.position.copy(f.path.getPointAt(drawn % 1));
+          f.spark.material.opacity = drawn > 0 && drawn < 1 ? 1 : 0;
+          f.group.rotation.z = 0.04 * Math.sin(sec * 0.6);
+          f.group.position.y = tall ? 58 : 35;
+        }
+        puff.forEach((s, i) => {
+          const u = (sec * 0.16 + i / 6) % 1;
+          s.position.set(-2.7 + Math.sin(u * 5 + i) * 0.4 + u * 1.2, 7.2 + u * 4, -0.6);
+          s.scale.setScalar(0.9 + u * 2.6);
+          s.material.opacity = 0.42 * (1 - u) * smooth01(u * 6);
+        });
+        const swing = p.mode === 'doors' ? smooth01(t / 1300) : 0;
+        doors.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * swing * 1.9; });
+        within.material.color.set('#ffd27a');
+        bulbMats.forEach((mat, i) => mat.color.set(['#ff5a6a', '#ffd23c', '#5cc8ff', '#8fe87a'][i]).multiplyScalar(p.mode === 'lit' ? 0.75 + 0.35 * Math.sin(sec * 5 + i * 1.6) : 0.34));
+        snow.material.uniforms.time.value = sec * SNOW.speed;
+        snow.material.uniforms.eye.value.copy(camera.position);
+        snow.material.uniforms.tall.value = height * Math.min(dpr, 2);
+
+        parked.group.visible = p.mode === 'meet' || outdoors;
+        if (outdoors) {   // it waits by the tree, to take them home
+          parked.group.position.set(treeAt.x + 4.6, 0, treeAt.z + 3.6);
+          parked.group.rotation.y = -0.9;
+        } else {
+          parked.group.position.set(startSpot.x - 3.3, 0, startSpot.z - 2.4);
+          parked.group.rotation.y = 0.7;
+        }
+      } else {   // ----- inside -----
+        moonlight.color.set('#ffdca8');
+        moonlight.intensity = 1.1 + 1.1 * p.machine;
+        hemi.color.set('#ffd9b0');
+        hemi.groundColor.set('#a86a40');
+        hemi.intensity = 1.35 + 0.75 * p.machine;
+        scene.fog.color.copy(WARM);
+        scene.fog.near = 30;
+        scene.fog.far = 90;
+        moonlight.target.position.set(0, 0, -1);
+        moonlight.position.set(-3, 9, 9);
+        lamp.position.set(-4.6, 1.3, 0.2);
+        lamp.intensity = 9 + 2 * Math.sin(sec * 9) + Math.sin(sec * 23);
+        fire.material.opacity = 0.7 + 0.15 * Math.sin(sec * 9) + 0.08 * Math.sin(sec * 23);
+        fire.scale.setScalar(2.1 + 0.2 * Math.sin(sec * 11));
+        const on = p.machine;
+        for (const c of cogs) {
+          const placed = game.pole.placed[c.i];
+          c.on += ((placed ? 1 : 0) - c.on) * Math.min(1, dt * 6);
+          c.gear.visible = c.on > 0.02;
+          c.gear.scale.setScalar(Math.max(0.01, c.on));
+          c.gear.rotation.z += c.way * dt * on * (0.9 / c.r);
+          c.ring.visible = !placed;
+          c.ring.material.color.set('#ffe9a0').multiplyScalar(0.7 + 0.3 * Math.sin(sec * 4 + c.i));
+        }
+        lampMat.forEach((mat, i) => { mat.emissiveIntensity = on * (1 + 0.9 * Math.sin(sec * 7 + i * 1.6)); });
+        toys.forEach((g, i) => {
+          const u = (sec * 0.16 + i / toys.length) % 1;
+          g.visible = on > 0.35;
+          g.position.set(belt.from + 0.5 + u * (belt.to - belt.from - 0.5), belt.y + 0.04 * Math.abs(Math.sin(sec * 6 + i)) * calm, belt.z);
+          g.scale.setScalar(Math.min(1, u * 9, (1 - u) * 9));
+          g.rotation.y = 0.3 * Math.sin(sec + i);
+        });
+        p.rail = (p.rail || 0) + dt * on * 0.55;
+        train.forEach((g, i) => {
+          const a = p.rail + 2.2 - i * 0.19, x = Math.cos(a) * 3.42, z = Math.sin(a) * 2.12;
+          g.position.set(0.1 + x, 0.03, 1.5 + z);
+          g.rotation.y = Math.atan2(-Math.sin(a) * 3.42, Math.cos(a) * 2.12);
+        });
+        elves.forEach((e, i) => e.animate(now, on * (i === 0 || Math.sin(sec * 0.9 + i) > -0.4 ? 1 : 0.2)));
+      }
+
+      // ----- Everyone: on the sled, watching the machine, or round the tree -----
+      let lift = 0, spin = 0;
+      if (p.mode === 'star') { lift = smooth01((t - 500) / (STAR_UP - 900)); spin = lift * 6.2832; }
+      if (p.mode === 'lit') { lift = 1 - smooth01((t - 700) / STAR_DOWN); spin = 6.2832 * lift; }
+      cast.forEach((c, i) => {
+        const g = c.girl.group, talking3 = saying(c.who, performance.now()) || (c.who === lead && saying('alice', performance.now()));
+        let hold = 0, sit = 0, flatOut = 0, stride = 0, amp = 0;
+        if (inside) {
+          const [x, z, turn] = [[-0.55, 1.35, 2.75], [0.55, 1.7, 2.95], [-1.45, 1.85, 2.6]][i];
+          g.position.set(x, p.mode === 'mended' ? 0.07 * Math.abs(Math.sin(sec * 6 + i)) * calm : 0, z);
+          g.rotation.set(0, turn + (tall ? 0 : 0.25), 0);
+          hold = p.mode === 'mended' && i === 0 ? 1 : 0;
+        } else if (outdoors) {
+          if (i === 0) {   // with the star: she floats round and up to the top of the tree
+            const a = 0.35 + spin, r = 4.3 - lift * 3.55, y = lift * (TALL - 0.25);
+            g.position.set(treeAt.x + Math.sin(a) * r, y, treeAt.z + Math.cos(a) * r);
+            g.rotation.set(0, p.mode === 'tree' || p.mode === 'ready' ? a - 0.5 : a + Math.PI, 0);
+            hold = p.mode === 'lit' ? 0 : 1;
+          } else {
+            g.position.set(treeAt.x + (i === 1 ? 2.25 : 2.95), 0, treeAt.z + (i === 1 ? 4.1 : 3.8));
+            g.rotation.set(0, p.mode === 'lit' || p.mode === 'star' ? Math.PI + 0.55 : -0.25, 0);
+            if (p.mode === 'lit') g.position.y = 0.08 * Math.abs(Math.sin(sec * 6 + i)) * calm;
+          }
+        } else if (i === 0) {
+          seatOn(g, 0, SLED_RIDE.stand.y, SLED_RIDE.stand.z);
+          g.rotation.copy(holder.rotation);
+          hold = 0.35 + (p.loop ? 0.65 : 0);
+        } else {
+          const seat = SLED_RIDE.seats[FOLLOWERS[lead].length === 1 ? 1 : i - 1];
+          seatOn(g, 0, seat.y - (ALICE_HIP - 0.05) * c.size, seat.z);
+          g.rotation.copy(holder.rotation);
+          sit = flatOut = 1;
+          hold = p.loop ? 1 : 0;
+        }
+        g.rotation.order = 'YXZ';
+        c.girl.face(now, p.mode === 'inside' ? 'worried' : mood, !!talking3 || !!p.loop);
+        c.girl.pose(stride, amp, now, sit, hold, flatOut);
+        heads[c.who] = tmp.set(0, 0.8 * c.size, 0).add(g.position).clone();
+      });
+      heads.alice = heads[lead];
+      if (inside) { kitten.group.position.set(1.15, 0, 1.45); kitten.group.rotation.y = 2.8; }
+      else if (outdoors) { kitten.group.position.set(treeAt.x + 1.6, 0, treeAt.z + 4.4); kitten.group.rotation.y = 0.2; }
+      else { seatOn(kitten.group, 0, SLED_RIDE.kitten.y, SLED_RIDE.kitten.z); kitten.group.rotation.copy(holder.rotation); }
+      kitten.group.scale.setScalar(0.62);
+      kitten.animate(now, 1);
+
+      // Santa: by his sleigh, at his door, by the machine, or by the tree.
+      santa.group.visible = p.mode === 'meet' || p.mode === 'arrive' || p.mode === 'doors' || inside || outdoors;
+      if (p.mode === 'meet') { santa.group.position.set(startSpot.x - 1.75, 0, startSpot.z - 0.9); santa.group.rotation.y = 0.9; }
+      else if (inside) { santa.group.position.set(-2.15, 0, 0.35); santa.group.rotation.y = 0.45; }
+      else if (outdoors) { santa.group.position.set(treeAt.x - 0.7, 0, treeAt.z + 4.2); santa.group.rotation.y = 0.35; }
+      else { santa.group.position.set(house.x + 1.9, 0, house.z + 5); santa.group.rotation.y = -0.3; }
+      santa.animate(now, p.mode === 'meet' ? smooth01(1 - Math.abs(t - 9000) / 2600) : p.mode === 'arrive' || p.mode === 'mended' || p.mode === 'lit' ? 1 : 0);
+      heads.santa = tmp.set(0, 1.5, 0).add(santa.group.position).clone();
+      heads.elf = elves[0].group.position.clone().setY(1.05);
+
+      // The star: in her hand till it's on the tree.
+      star.visible = outdoors;
+      if (outdoors) {
+        const g = cast[0].girl.group, placed = p.mode === 'lit' || (p.mode === 'star' && t > STAR_UP - 420);
+        if (placed) star.position.set(treeAt.x, TALL + 0.42, treeAt.z);
+        else star.position.set(0, 1.02, 0.16).applyAxisAngle(tmp.set(0, 1, 0), g.rotation.y).add(g.position);
+        star.scale.setScalar(placed ? 1.9 : 0.72);
+        star.rotation.y = placed ? 0.5 * Math.sin(sec * 0.8) : g.rotation.y;
+        starShine.scale.setScalar(placed ? 3.2 + 2.6 * p.burst + 0.4 * Math.sin(sec * 4) : 1.8 + 0.2 * Math.sin(sec * 5));
+        if ((p.mode === 'star' || (p.mode === 'lit' && lift > 0.03)) && now - dusted > 28) {
+          dusted = now;
+          for (let j = 0; j < 2; j++) Object.assign(dustAt.reduce((a, b) => (a.born < b.born ? a : b)), { born: now + j, x: g.position.x + (Math.random() - 0.5) * 0.5, y: g.position.y + Math.random() * 0.7, z: g.position.z + (Math.random() - 0.5) * 0.5 });
+        }
+      }
+      dustAt.forEach((d, i) => dust.attributes.position.setXYZ(i, d.x, now - d.born > 2200 ? -99 : d.y - (now - d.born) / 1500, d.z));
+      dust.attributes.position.needsUpdate = true;
+
+      // ----- The camera -----
+      if (inside) {
+        const card = p.mode === 'mend' && !tall ? 1 : 0, z = tall ? 7.4 : 5.7;
+        p.pan = fresh ? 0 : p.pan + (card - p.pan) * Math.min(1, dt * 2.5);
+        wantEye.set(0.35 + p.pan * 1.25, 2.15, z);
+        wantAim.set(0.25 + p.pan * 1.75, tall ? 1.3 : 1.25, -2);
+      } else if (outdoors) {
+        const up = p.mode === 'star' || p.mode === 'lit' ? 1 : 0, back = tall ? 15 : 12.6;
+        wantEye.set(treeAt.x - 0.4, up ? 2.5 : 1.7, treeAt.z + (up ? back : tall ? 9.6 : 8.6));
+        wantAim.set(treeAt.x + 0.5, up ? (tall ? 4.6 : 4.25) : 1.75, treeAt.z);
+      } else if (p.mode === 'meet') {   // from in front, on their faces and Santa's; then round behind them
+        const turn = smooth01((t - 200) / 9000) * 0.5;
+        wantEye.set(startSpot.x + 2.7 - turn * 1.4, 1.5, startSpot.z - (tall ? 4.4 : 3.1));
+        wantAim.set(startSpot.x - 0.7, 0.85, startSpot.z + 0.2);
+      } else if (p.mode === 'arrive' || p.mode === 'doors') {
+        const inn = p.mode === 'doors' ? smooth01((t - 700) / 1900) : 0;
+        wantEye.set(end.x + 1.2 - inn * 0.6, 2.7 - inn * 1.3, end.z + (tall ? 8.5 : 6) - inn * (tall ? 15 : 12.4));
+        wantAim.set(house.x, 2.3 - inn * 1.1, house.z + 1);
+      } else {   // behind the sled and above it; at a fork it rises to look at the sky
+        const back = (tall ? 6.2 : 5) + p.look * 1.5, q = routeAt(p.route, p.s - back), f = routeAt(p.route, p.s + 5.5), face = p.mode === 'fork' || p.look > 0.5 ? 1 : 0;
+        wantEye.set(q.x + Math.cos(q.h) * 0.75 * (1 - p.look), 2.7 + p.look * 1.1, q.z + Math.sin(q.h) * 0.75 * (1 - p.look));
+        wantAim.set(f.x, 0.75 + p.look * (tall ? 2.4 : 1.55), f.z);
+        if (face) wantAim.x += (m.x - f.x) * p.look;
+      }
+      const quick = p.mode === 'doors' ? Math.min(1, dt * 7) : ease;
+      eye.lerp(wantEye, fresh ? 1 : quick);
+      aim.lerp(wantAim, fresh ? 1 : quick);
+      camera.position.copy(eye);
+      camera.lookAt(aim);
+      sky.position.set(eye.x, 0, eye.z);
+      fresh = false;
+
+      // In from white, and through a warm glow at the doors.
+      const shade = p.mode === 'meet' ? 1 - smooth01(t / 900) : p.mode === 'doors' ? smooth01((t - 1500) / 900) : p.mode === 'inside' ? 1 - smooth01(t / 800) : p.mode === 'out' ? smooth01(t / 900) : p.mode === 'tree' ? 1 - smooth01(t / 900) : 0;
+      veil.material.opacity = shade;
+      veil.visible = shade > 0.002;
+      const high2 = 2 * Math.tan((camera.fov * Math.PI) / 360) * 0.2;
+      veil.scale.set(high2 * aspect * 1.2, high2 * 1.2, 1);
+      camera.updateMatrixWorld();
+    };
+    const onScreen = (at, width, height) => {
+      if (!at) return null;
+      const q = tmp.copy(at).project(camera);
+      return q.z > 1 ? null : { x: ((q.x + 1) / 2) * width, y: ((1 - q.y) / 2) * height };
+    };
+    const dispose = () => {
+      scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        for (const mm of [].concat(o.material || [])) mm.dispose();
+      });
+      for (const thing of trash) thing.dispose();
+      for (const kit of kits) for (const t of kit.textures) t.dispose();
+    };
+    return { scene, camera, update, dispose, onScreen, arch: (k, i) => arches[k][i].spot, head: (who) => heads[who] };
   }
 
   // Home: a little cottage with warm lit windows, its door facing the way in, and fireflies dancing round it.
@@ -17616,10 +19202,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   }
 
   // The ride home in Santa's sleigh (see L.SLEIGH): up from the snow, in and out of giant lollipops and under arches of
-  // candy cane, through clouds of candy floss, and down again towards a little house with its lights on. The same shape of
+  // candy cane, through clouds of candy floss, and down again towards the North Pole's snowy woods. `to` 'home': by night from
+  // there, over snow and fir trees under the northern lights, to a little house with its lights on. The same shape of
   // thing as slideScene: { scene, camera, update, splash, catch, dispose }.
-  function sleighScene(ride) {
-    const N = 600, LEN = 250, MORE = 0.1, TURN = 0.034, WIDE = 1.7, track = L.SLEIGH, trash = [], own = (thing) => { trash.push(thing); return thing; };
+  function sleighScene(ride, to = 'pole') {
+    const night = to === 'home', N = 600, LEN = 250, MORE = 0.1, TURN = 0.034, WIDE = 1.7, track = L.SLEIGH, trash = [], own = (thing) => { trash.push(thing); return thing; };
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 260), rnd = seeded(2412);
     scene.add(camera);
     const ramp = (a, b, x) => smooth01((x - a) / (b - a));
@@ -17644,7 +19231,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const nearest = (x, z) => way.reduce((least, w, i) => (i % 3 ? least : Math.min(least, Math.hypot(w.x - x, w.z - z))), 1e9);
 
     // The evening sky, stars, the moon, and sugar-snow below.
-    const dome = own(new THREE.SphereGeometry(220, 24, 16)), hue = [], low = new THREE.Color('#ffb9d6'), high = new THREE.Color('#3c3f96'), tint = new THREE.Color();
+    const dome = own(new THREE.SphereGeometry(220, 24, 16)), hue = [], low = new THREE.Color(night ? '#3a5a9c' : '#ffb9d6'), high = new THREE.Color(night ? '#070b2c' : '#3c3f96'), tint = new THREE.Color();
     for (let i = 0; i < dome.attributes.position.count; i++) {
       tint.lerpColors(low, high, ramp(-0.05, 0.55, dome.attributes.position.getY(i) / 220));
       hue.push(tint.r, tint.g, tint.b);
@@ -17661,13 +19248,14 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     moon.position.set(70, 75, -165);
     moon.scale.setScalar(55);
     sky.add(moon);
+    const lights = night && northernLights(own, sky);
     scene.add(sky);
     const look = (params) => own(fogged(new THREE.MeshStandardMaterial(params))), middle = mid(0.5);
-    const ground = new THREE.Mesh(own(new THREE.CircleGeometry(260, 48).rotateX(-Math.PI / 2)), look({ color: '#fbe6f2', roughness: 1 }));
+    const ground = new THREE.Mesh(own(new THREE.CircleGeometry(260, 48).rotateX(-Math.PI / 2)), look({ color: night ? '#e6eeff' : '#fbe6f2', roughness: 1 }));
     ground.position.set(middle.x, 0, middle.z);
     scene.add(ground);
-    scene.fog = new THREE.Fog('#f6b8d6', 30, 170);
-    const sun = new THREE.DirectionalLight('#fff0dc', 2.4), hemi = new THREE.HemisphereLight('#e6d8ff', '#ffc0d8', 1.9);
+    scene.fog = new THREE.Fog(night ? '#3a5a9c' : '#f6b8d6', 30, 170);
+    const sun = new THREE.DirectionalLight(night ? '#d4deff' : '#fff0dc', 2.4), hemi = new THREE.HemisphereLight(night ? '#a8bcff' : '#e6d8ff', night ? '#7c8cc8' : '#ffc0d8', 1.9);
     sun.position.set(6, 10, 7);
     scene.add(sun, hemi);
 
@@ -17677,7 +19265,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       const p = -0.03 + (i / 260) * 1.2, side = i % 2 ? 1 : -1, out = side * (5 + rnd() * rnd() * 26), q = at(Math.min(1.09, Math.max(0, p)), out), roll = rnd();
       if (nearest(q.x, q.z) < 4.2) continue;
       const turn = mid(p).h * -1, color = any(CANDY_TINTS);
-      if (roll < 0.36) {
+      if (night || p > 0.8 + 0.12 * rnd()) {   // the North Pole's woods, deep in snow
+        if (roll < 0.7) put('fir', q.x, 0, q.z, 1.8 + rnd() * 3, rnd() * 6, i % 3 ? '#dfe9ff' : '#ffffff');
+        else put('scoop', q.x, -0.2, q.z, [2 + rnd() * 3, 0.8 + rnd() * 1.4, 2 + rnd() * 2], 0, '#f4f8ff');
+      } else if (roll < 0.36) {
         const tall = 3 + rnd() * 8, r = 1.3 + rnd() * 1.3;
         put('stick', q.x, 0, q.z, [4, tall, 4]);
         put(`lolly${Math.floor(rnd() * 4)}`, q.x, tall + r * 0.8, q.z, r, turn + (rnd() - 0.5) * 0.7);
@@ -17687,7 +19278,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       else if (roll < 0.94) put('hut', q.x, 0, q.z, 2.2 + rnd(), turn);
       else { put('cone', q.x, 0, q.z, 4); put('floss', q.x, 5, q.z, 4, rnd() * 6, any(FLOSS_TINTS)); }
     }
-    for (const p of [0.24, 0.41, 0.57, 0.68, 0.78]) {   // arches, standing on the ground, high enough to sweep under
+    for (const p of night ? [] : [0.24, 0.41, 0.57, 0.68, 0.78]) {   // arches, standing on the ground, high enough to sweep under
       const m = mid(p), tall = m.y + 6.2;
       for (const s of [-1, 1]) {
         const q = at(p, s * 3.6);
@@ -17696,11 +19287,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
     for (let i = 0; i < 46; i++) {   // the clouds: beside the way, above and below it, and a few wisps to fly right through
       const p = 0.12 + rnd() * 0.85, s = rnd() < 0.5 ? -1 : 1, q = at(p, s * (6 + rnd() * 20), -3 + rnd() * 9), size = 2.4 + rnd() * 3.4;
-      if (q.y > 2 && nearest(q.x, q.z) > size * 0.75 + 2.4) put('floss', q.x, q.y, q.z, [size * 1.5, size * 0.75, size], rnd() * 6, any(FLOSS_TINTS));
+      if (q.y > 2 && nearest(q.x, q.z) > size * 0.75 + 2.4) put('floss', q.x, q.y, q.z, [size * 1.5, size * 0.75, size], rnd() * 6, night ? '#c8d6ff' : any(FLOSS_TINTS));
     }
     for (let i = 0; i < 30; i++) {   // far hills of ice cream
       const a = i / 30 * 6.28, size = 14 + rnd() * 18;
-      put('scoop', middle.x + Math.cos(a) * 175, -2, middle.z + Math.sin(a) * 175, [size, size * 0.7, size], 0, any(['#ffd2e4', '#d6ecff', '#e8d8ff', '#fff4d8']));
+      put('scoop', middle.x + Math.cos(a) * 175, -2, middle.z + Math.sin(a) * 175, [size, size * 0.7, size], 0, night ? '#dbe6ff' : any(['#ffd2e4', '#d6ecff', '#e8d8ff', '#fff4d8']));
     }
     field.done(false);
     // Home, at the end: the cottage, its windows lit.
@@ -17714,6 +19305,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const sweets = track.flies.map(([p, across], i) => {
       const thing = new THREE.Group(), halo = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glow, color: '#fff2a0', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
       const candy = new THREE.Mesh(shapes.twist.geo, look({ color: CANDY_TINTS[i % 6], vertexColors: true, roughness: 0.35, side: THREE.DoubleSide, emissive: CANDY_TINTS[i % 6], emissiveIntensity: 0.3 }));
+      if (night) {   // (stars, on the way home)
+        candy.geometry = own(new THREE.ExtrudeGeometry(new THREE.Shape(POLE_SHAPES.star[2].map(([x, y]) => new THREE.Vector2(x * 0.2, y * 0.2))), { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025));
+        candy.material = look({ color: '#ffd84a', emissive: '#ffb820', emissiveIntensity: 1, side: THREE.DoubleSide });
+      }
       candy.scale.setScalar(2.1);
       halo.scale.setScalar(2.2);
       thing.add(halo, candy);
@@ -17815,6 +19410,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       camera.lookAt(aim);
       camera.rotateZ(bank * 0.35);
       sky.position.copy(camera.position);
+      if (lights) { lights.time.value = sec * (CALM_MOTION ? 0.3 : 1); lights.burst.value = 0.25; }
       sweets.forEach((s, i) => {
         if (s.caught >= 0) {   // caught: it swells, flies to the sleigh, and is gone
           const g = Math.min(1, (now - s.caught) / 450);
@@ -18867,6 +20463,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     horn: [[262, 0, 0.18, 'sawtooth', 0.07], [392, 0.2, 0.18, 'sawtooth', 0.07], [523, 0.4, 0.55, 'sawtooth', 0.08], [262, 0.4, 0.55, 'sawtooth', 0.04]],   // the soldiers' horn: ta-ta-taaa!
     path1: [[523, 0, 0.4, 'sine', 0.1]], path2: [[659, 0, 0.4, 'sine', 0.1]], path3: [[784, 0, 0.4, 'sine', 0.1]], path4: [[1047, 0, 0.4, 'sine', 0.1]],   // the glowing squares: do, mi, so, high do
     wobble: [[233, 0, 0.12, 'triangle', 0.08], [196, 0.12, 0.12, 'triangle', 0.08], [233, 0.24, 0.12, 'triangle', 0.08], [175, 0.36, 0.3, 'triangle', 0.08]],
+    jingle: [[2637, 0, 0.2, 'triangle', 0.03], [3520, 0, 0.2, 'triangle', 0.03], [2637, 0.17, 0.2, 'triangle', 0.03], [3520, 0.34, 0.3, 'triangle', 0.03]],
+    sledbells: [[2637, 0, 0.16, 'triangle', 0.012], [3520, 0.01, 0.16, 'triangle', 0.01], [2637, 0.2, 0.12, 'triangle', 0.006]],   // the huskies' harness, as they trot
     mew: [[830, 0, 0.1, 'sine', 0.06], [1245, 0.08, 0.14, 'sine', 0.07], [990, 0.2, 0.22, 'sine', 0.05]],
     hurt: [[330, 0, 0.12, 'square', 0.06], [247, 0.1, 0.12, 'square', 0.06], [185, 0.2, 0.25, 'square', 0.06]],
     win: [[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.35], [784, 0.62, 0.12], [1047, 0.75, 0.5]],
@@ -19172,7 +20770,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       ambience.nextCall = t + 10 + Math.random() * 10;
       return;
     }
-    if (settings.destination === 'magic' || settings.destination === 'candy') chimes(t); else birdsong(t);
+    if (settings.destination === 'magic' || settings.destination === 'candy' || settings.destination === 'pole') chimes(t); else birdsong(t);
     ambience.nextCall = t + 4 + Math.random() * 7;
   }
 
@@ -19395,6 +20993,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // keys and arrows do). Skips and pokes come first.
   let touchDir = null;
   function touchWalk(e) {
+    if (game && game.pole && !woodIntro && el.menu.hidden) { poleTap(e); return; }
     if (tapGarden(e) || e.pointerType === 'mouse' || !game || !el.menu.hidden || !playing()) return;
     let dir = 'up';
     if (!is3d() || game.board) {   // (on the chessboard in 3D too: she turns towards the square tapped, and walks to it)
@@ -19622,9 +21221,10 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       return true;
     };
     window.mazelandSlide = () => { if (!game || !game.tea) return false; startGate(); return !!(fall && fall.slide); };   // in the Tea Party: straight down the mud slide
-    window.mazelandSleigh = () => { if (!game || !game.candy) return false; startGate('home'); return !!(fall && fall.slide); };   // in the Land of Sweets: straight into Santa's sleigh
+    window.mazelandSleigh = () => { if (!game || !(game.candy || game.pole)) return false; startGate(game.pole ? 'home' : 'pole'); return !!(fall && fall.slide); };   // in the Land of Sweets or at the North Pole: straight into Santa's sleigh
+    window.mazelandPole = () => pole;
     window.mazelandRide = () => fall && fall.slide && { ...fall.slide.ride, hold: fall.slide.hold };
-    window.mazelandDraw = (ms = 16) => { const now = performance.now(); animate(ms); if (fall) drawFall(now); else if (is3d()) draw3d(now); else draw(now); };   // a frame now, for tests
+    window.mazelandDraw = (ms = 16) => { const now = performance.now(); animate(ms); if (fall) drawFall(now); else if (game.pole) drawPole(now); else if (is3d()) draw3d(now); else draw(now); };   // a frame now, for tests
     window.mazelandView = () => ({
       view: settings.view, camera: settings.camera, zoom, arriving: !!arrival, intro: !!intro, facing, camAngle, showMap, eye: view3d && view3d.eye, effects: effects.length,
       cam: view3d && { x: view3d.cam.x, y: view3d.cam.y, horizon: view3d.horizon },
