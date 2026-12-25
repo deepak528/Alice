@@ -2193,12 +2193,13 @@ test('200 Tulgey Wood mazes per difficulty: always winnable along the way, and t
 
 // ---------- The Story's chapters ----------
 test('the Story’s chapters: in order, each with a name and picture, played by its story step', () => {
-  assert.deepEqual(L.CHAPTERS.map((c) => c.id), ['bunny', 'tea', 'wood', 'board']);
-  assert.deepEqual(L.CHAPTERS.map((c) => c.name), ['Follow the White Rabbit', 'The Tea Party', 'The Tulgey Wood', 'The Looking-Glass']);
+  assert.deepEqual(L.CHAPTERS.map((c) => c.id), ['bunny', 'tea', 'wood', 'board', 'candy']);
+  assert.deepEqual(L.CHAPTERS.map((c) => c.name), ['Follow the White Rabbit', 'The Tea Party', 'The Tulgey Wood', 'The Looking-Glass', 'The Land of Sweets']);
   for (const c of L.CHAPTERS) assert.ok(c.icon);
   assert.ok(L.createGame({ seed: 1, story: true }).tea);
   assert.ok(L.createGame({ seed: 1, wood: true }).wood);
   assert.ok(L.createGame({ seed: 1, board: true }).board);
+  assert.ok(L.createGame({ seed: 1, candy: true }).candy);
 });
 
 test('the Story’s chapters reached: Chapter 1 always, each once, in story order; a bad save opens only Chapter 1', () => {
@@ -2846,6 +2847,123 @@ test('the sticker book: every chapter has a sticker; kept ones are known chapter
   assert.deepEqual(L.stickersKept([], 'tea'), ['tea']);
   assert.deepEqual(L.stickersKept(['board', 'nonsense', 'tea'], 'tea'), ['tea', 'board']);
   assert.deepEqual(L.stickersKept(['tea'], 'wood'), ['tea', 'wood']);
+});
+
+// ---------- The Land of Sweets ----------
+const sweets = (seed, difficulty = 'easy') => L.createGame({ seed, difficulty, candy: true });
+const same = (a, b) => a.x === b.x && a.y === b.y;
+const finishDoor = (g) => {
+  const events = [];
+  while (!g.candy.door.open) events.push(...L.sweeten(g, g.candy.rows[g.candy.done].next));
+  return events;
+};
+
+test('200 lands of sweets per difficulty: a long way, square by square, that is the only way from the start to the sleigh', () => {
+  for (const difficulty of DIFFS) for (const seed of SEEDS) {
+    const g = sweets(seed, difficulty), { route, door, river } = g.candy, at = `${difficulty} seed ${seed}`;
+    assert.ok(route.length >= 230, `${at}: a decent long walk (${route.length} steps)`);
+    assert.ok(same(route[0], g.start) && same(route.at(-1), g.exit), at);
+    assert.equal(new Set(route.map((p) => key(g, p.x, p.y))).size, route.length, `${at}: no square twice`);
+    for (let i = 1; i < route.length; i++) assert.ok(dirBetween(route[i - 1], route[i]), `${at}: one step at a time`);
+    const way = L.pathTo(g, L.bfs(g, g.start.x, g.start.y), g.exit.x, g.exit.y);
+    assert.ok(way.length === route.length || way.length === route.length - 1, `${at}: no short cut`);
+    for (const [a, b] of [[door.at - 2, door.at + L.CANDY.house], [river.from, river.to]]) {
+      assert.ok(route.slice(a, b + 1).every((p) => p.y === route[a].y), `${at}: straight through the house and over the bridge`);
+    }
+    assert.ok(!g.creatures.length && !g.hearts && !g.fog, `${at}: nothing to fear`);
+  }
+});
+
+test('200 lands of sweets per difficulty: candy canes she can reach, and friends beside the way, never on it', () => {
+  for (const difficulty of DIFFS) for (const seed of SEEDS) {
+    const g = sweets(seed, difficulty), { canes, friends, route } = g.candy, at = `${difficulty} seed ${seed}`, prev = L.bfs(g, g.start.x, g.start.y);
+    assert.equal(canes.length, L.CANDY.onWay + L.CANDY.nooks, at);
+    assert.equal(new Set(canes.map((k) => key(g, k.x, k.y))).size, canes.length, `${at}: each in its own place`);
+    for (const k of canes) {
+      assert.notEqual(prev[key(g, k.x, k.y)], -1, `${at}: reachable`);
+      assert.equal(route.some((p) => same(p, k)), !k.nook, `${at}: on the way, or up a side path`);
+    }
+    assert.deepEqual(friends.map((f) => f.kind), ['snowman', 'gingergirl', 'gingerboy']);
+    for (const f of friends) {
+      assert.ok(!L.isOpen(g, f.x, f.y), `${at}: ${f.kind} isn’t in the way`);
+      assert.ok(route.some((p) => dirBetween(p, f)), `${at}: ${f.kind} is beside it`);
+    }
+  }
+});
+
+test('lands of sweets walked through: every friend says hello once, the kitten leads, the door needs its sweets, and the sleigh wins', () => {
+  for (const difficulty of DIFFS) for (const seed of SEEDS) {
+    const g = sweets(seed, difficulty), { route, door } = g.candy, met = [];
+    for (let i = 1; i < route.length; i++) {
+      let events = L.move(g, dirBetween(route[i - 1], route[i]));
+      if (i === door.at) {
+        assert.equal(events[0].type, 'sweetDoor');
+        assert.deepEqual(g.alice, route[i - 1], 'she stays outside');
+        assert.equal(finishDoor(g).at(-1).type, 'sweetDoorOpens');
+        events = L.move(g, dirBetween(route[i - 1], route[i]));
+      }
+      assert.deepEqual(g.alice, route[i]);
+      met.push(...events.filter((e) => e.type === 'candyFriend').map((e) => e.friend));
+      const spot = route[Math.min(i + L.CANDY.lead, route.length - 1)];
+      assert.ok(same(g.props[0], spot), 'the kitten trots on ahead');
+      assert.equal(events.some((e) => e.type === 'won'), i === route.length - 1);
+    }
+    assert.deepEqual(met, ['snowman', 'gingergirl', 'gingerboy']);
+    assert.equal(g.candy.found, L.CANDY.onWay, 'the candy canes on the way picked up as she goes');
+    assert.equal(g.status, 'won');
+  }
+});
+
+test('the gingerbread door: each row goes on as it began, the right sweet is always there, and a wrong one costs nothing', () => {
+  for (const difficulty of DIFFS) for (const seed of SEEDS) {
+    const g = sweets(seed, difficulty), { rows } = g.candy;
+    assert.equal(rows.length, L.CANDY.rows[difficulty].length);
+    rows.forEach(({ row, next, picks }, i) => {
+      const n = L.CANDY.rows[difficulty][i].length, all = [...row, next];
+      assert.ok(row.length >= n * 2, 'the pattern shown at least twice');
+      for (let k = n; k < all.length; k++) assert.equal(all[k], all[k - n], 'it repeats');
+      assert.equal(picks.length, L.CANDY.picks[difficulty]);
+      assert.equal(new Set(picks).size, picks.length);
+      assert.ok(picks.includes(next));
+      assert.deepEqual(L.sweeten(g, picks.find((p) => p !== next)), [{ type: 'notThatSweet' }]);
+      assert.equal(g.candy.done, i, 'try again');
+      assert.equal(L.sweeten(g, next)[0].type, 'rowDone');
+    });
+    assert.ok(g.candy.door.open);
+    assert.deepEqual(L.sweeten(g, rows[0].next), [], 'nothing more once open');
+  }
+});
+
+test('the Land of Sweets: the same seed makes the same land; bumping into a friend is only a friendly word', () => {
+  assert.deepEqual(sweets(5), sweets(5));
+  assert.notDeepEqual(sweets(5).candy.route, sweets(6).candy.route);
+  const g = sweets(5), f = g.candy.friends[0], i = g.candy.route.findIndex((p) => dirBetween(p, f));
+  g.alice = { ...g.candy.route[i] };
+  assert.equal(L.move(g, dirBetween(g.alice, f))[0].type, 'candyBump');
+  assert.deepEqual(g.alice, g.candy.route[i]);
+});
+
+test('Santa’s sleigh: flies the whole way on time with nothing held, and steering catches every sweet', () => {
+  const fly = (hold) => {
+    const s = L.slideGame();
+    let secs = 0;
+    while (!s.done && secs < 60) { L.slideStep(s, hold(s), 1 / 60, L.SLEIGH); secs += 1 / 60; }
+    return { s, secs };
+  };
+  const alone = fly(() => 0);
+  assert.ok(alone.s.done && Math.abs(alone.secs - L.SLEIGH.ms / 1000) < 0.1);
+  const steered = fly((s) => {
+    const next = L.SLEIGH.flies.find(([at], i) => at > s.p && !s.caught.includes(i));
+    return next && Math.abs(next[1] - s.lean) > 0.08 ? Math.sign(next[1] - s.lean) : 0;
+  });
+  assert.deepEqual(steered.s.caught, L.SLEIGH.flies.map((_, i) => i));
+});
+
+test('the Land of Sweets: open to whoever finished the Looking-Glass before there was one; its own story step wakes her at home', () => {
+  assert.deepEqual(L.chaptersReached(['bunny', 'board'], 'candy'), ['bunny', 'board', 'candy']);
+  assert.match(fn('loadReached'), /stickers\.includes\('board'\) \? 'candy'/);
+  assert.match(page, /if \(!game\.waking\) \{ feast = null; startGate\('candy'\); return; \}/, 'the feast leads to the sweets, not home');
+  assert.match(fn('startChapter'), /step === 'home'\) \{ wakeUp\(\); return; \}/, 'the sleigh leads home');
 });
 
 // ---------- Voices: one speaker at a time, with a clear pause between them (playtest fixes) ----------
