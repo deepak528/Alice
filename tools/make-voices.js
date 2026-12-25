@@ -25,8 +25,10 @@ const SAID = [
 const lines = new Map();   // a recording's name → { who, words }
 for (const [pattern, who] of SAID) {
   for (const [, text] of html.matchAll(pattern)) {
-    const words = L.spokenWords(text);
-    if (words) lines.set(L.voiceKey(who, words), { who, words });
+    for (const lead of Object.keys(L.LEADS)) {   // as it's said with each girl leading
+      const words = L.spokenWords(L.told(text, lead));
+      if (words) lines.set(L.voiceKey(who, words), { who, words });
+    }
   }
 }
 

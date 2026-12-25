@@ -2613,6 +2613,23 @@ test('200 castle mazes per difficulty walked through: no wrong turns, then Alice
 });
 
 // Recorded voices.
+test('who leads: every line names her, and lines naming all the sisters have a telling for each', () => {
+  assert.equal(L.told('Samyra found the golden key! Go, Samyra!', 'samyra'), 'Samyra found the golden key! Go, Samyra!');
+  assert.equal(L.told('Samyra found the golden key! Go, Samyra!', 'arya'), 'Arya found the golden key! Go, Arya!');
+  const both = 'Then [Samyra|Arya, Samyra] and Arianna set off after Samyra';
+  assert.equal(L.told(both, 'samyra'), 'Then Samyra and Arianna set off after Samyra');
+  assert.equal(L.told(both, 'arya'), 'Then Arya, Samyra and Arianna set off after Arya');
+});
+
+test('Arya leading: nobody is left reading on the lawn, only her book; the maze is the same', () => {
+  const hers = L.createGame({ seed: 7, chase: true }), aryas = L.createGame({ seed: 7, chase: true, lead: 'arya' });
+  assert.deepEqual(hers.props.map((p) => p.kind), ['sister', 'dinah']);
+  assert.deepEqual(aryas.props.map((p) => p.kind), ['picnic', 'dinah']);
+  assert.deepEqual(aryas.props.map((p) => [p.x, p.y]), hers.props.map((p) => [p.x, p.y]));
+  assert.deepEqual([...aryas.grid], [...hers.grid]);
+  assert.ok(L.PROP_SAYS.picnic);
+});
+
 test('Samyra is said suh-MY-ruh: respelled for the voices only', () => {
   assert.equal(L.saidAs('Samyra Didi, are we lost? Samyra’s kitten!'), 'Suh-Myra Didi, are we lost? Suh-Myra’s kitten!');
   assert.equal(L.saidAs('Oh dear! I shall be late!'), 'Oh dear! I shall be late!');
