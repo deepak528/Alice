@@ -2594,7 +2594,8 @@ test('recorded voices: every recording listed in voices/index.json is there, and
     assert.match(name, /^(narrator|rabbit|whitequeen)-[0-9a-f]{8}$/);
     assert.ok(fs.statSync(path.join(dir, `${name}.mp3`)).size > 2000, `${name}.mp3`);
   }
-  assert.ok(names.includes(L.voiceKey('rabbit', 'Follow me, Alice!')), 'a line in the game has its recording');
+  assert.ok(names.includes(L.voiceKey('rabbit', 'Oh dear! Oh dear! I shall be late!')), 'a line in the game has its recording');
+  // (Lines with Samyra's name are said in the device's voice till they're recorded again; this is the old recording.)
   assert.ok(names.includes(L.voiceKey('whitequeen', 'Ah, Alice! And you’ve brought Dinah’s kitten. Welcome to my castle! Come and sit at my table.')), 'the White Queen’s greeting');
 });
 
@@ -2959,6 +2960,6 @@ test('soldier sneak stuck help: caught twice, the Rabbit’s tip as the padlock 
 });
 
 test('soldier sneak stuck help in the page: the Rabbit’s tip (recordable), and a gold ring round the bush to hide in', () => {
-  assert.match(page, /ev\.hint === 'tip'[^]*?rabbitTip\('Psst, Alice! Wait inside a green bush[^']*', spot, 6000\)/);
+  assert.match(page, /ev\.hint === 'tip'[^]*?rabbitTip\('Psst, Samyra! Wait inside a green bush[^']*', spot, 6000\)/);
   assert.match(page, /const hint = L\.sneakHint\(game\);[^]*?sk\.hintRing\.visible = !!hint/);
 });
