@@ -4,6 +4,8 @@ A local-only maze game. Double-click `index.html` to play in Edge or Chrome — 
 
 Guide Samyra through a hedge maze to **Home** 🏡 or **Wonderland** ✨. Creatures block the way; find the right tool hidden in the maze and walk into the creature to send it off.
 
+**Christmas** 🎄: until the end of 31 December 2026, by the player's own clock, the game is dressed for Christmas: Samyra and Arianna wear Santa hats, snow falls and lies on the hedges and lawns, and decorated trees with twinkling lights stand in and round the hedges. It takes itself down on 1 January 2027 (`isChristmas` in `index.html`), checked as each maze starts. It's only for show: the mazes and puzzles are the same with or without it.
+
 **The Story** 📖 plays its parts in order, always from the beginning:
 
 1. **Follow the White Rabbit** 🐰 is an intro, not a puzzle, and it can't be lost.

@@ -186,6 +186,18 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 20px;
     padding: 24px; box-shadow: var(--shadow);
   }
+  /* Christmas: snow drifting down behind the menu's card (two layers of flakes, only ever moved, so it costs next to nothing). */
+  [data-season="christmas"] #menu { overflow: hidden; }
+  [data-season="christmas"] #menu .card { position: relative; z-index: 1; }
+  [data-season="christmas"] #menu::before, [data-season="christmas"] #menu::after {
+    content: ''; position: absolute; inset: -240px 0 0; pointer-events: none; opacity: .9;
+    background: radial-gradient(circle at 30px 40px, #fff 3px, transparent 4px), radial-gradient(circle at 130px 150px, #fff 2px, transparent 3px),
+      radial-gradient(circle at 200px 70px, #fff 2.5px, transparent 3.5px), radial-gradient(circle at 80px 210px, #fff 2px, transparent 3px);
+    background-size: 240px 240px; animation: snowfall 14s linear infinite;
+  }
+  [data-season="christmas"] #menu::after { background-position: 110px 90px; opacity: .5; animation-duration: 23s; }
+  @keyframes snowfall { to { transform: translateY(240px); } }
+  @media (prefers-reduced-motion: reduce) { [data-season="christmas"] #menu::before, [data-season="christmas"] #menu::after { animation: none; } }
   .title { margin: 0; text-align: center; font-family: var(--font-story); font-weight: normal; line-height: 1.05; }
   .title small { display: block; font-size: 1.15rem; font-style: italic; color: var(--muted); }
   .title span { font-size: 2.6rem; font-weight: bold; }
@@ -2767,7 +2779,13 @@ const MazeLogic = (() => {
     return events;
   }
 
+  // The Christmas dressing (tree, Santa hats, snow) is up until the end of December 2026, by the player's own clock, then
+  // takes itself down. It's only for show: no maze, puzzle or rule looks at it.
+  const CHRISTMAS_ENDS = [2027, 0, 1];   // the first day without it: 1 January 2027
+  const isChristmas = (date = new Date()) => date < new Date(...CHRISTMAS_ENDS);
+
   return {
+    isChristmas,
     CREATURES, TOOLS, DIFFICULTY, DIRS, WALK, FACINGS, CAMERA_GAP, CAMERAS, nextCamera, shoulderCamera, LONG_CORRIDOR, openAhead, besideSomeone, cameraZoom,
     LAWN, GARDEN_SAYS, sneakHint, TEA, WOOD, CHAPTERS, chaptersReached, RABBIT_LEAD, PRINTS_KEPT, GARDEN, TREATS, PROP_SAYS, createGame, move, tick, answer, standUp, CHOIR, sing, POUR, pour, poured, stickersKept, RECORDED, spokenWords, voiceKey, SNEAK, hidden, guardBeat, inView, spotter, mendBridge, FISH, GREEDY, fishAt, underGap, crumbsTo, feedFish, CROQUET, croquetSwing, croquetGame, croquetHit, croquetAim, croquetStep, SLIDE, SLEIGH, slideBend, slideGame, slideStep, inRoom, decorate, introduce, paintRose, guide, fireflyTrail, BOARD, PIECES, PIECE_TALK, squareAt, pathStretch, squareMid, squareSpot, lull, CASTLE, createCastle, castleMove, CANDY, CANDY_FRIENDS, sweeten, ROSES, LOST_AFTER, CATERPILLAR, isVisible, inSight, creatureAt, caterpillarAt, rabbitAt, propAt, isOpen, bfs, pathTo, newSeed, stepInterval,
     turn, opposite, followCorridor, castRay, followCamera,
@@ -3228,7 +3246,19 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   function is3d() { return settings.view === '3d'; }
 
+  // Christmas: checked as each maze starts, so the dressing never comes or goes in the middle of one.
+  let festive = false;
+  const CAST = '🎩👑😸🐰🐕';
+  function dressForSeason() {
+    festive = L.isChristmas();
+    if (festive) document.body.dataset.season = 'christmas'; else delete document.body.dataset.season;
+    document.querySelector('#menu .cast').textContent = festive ? `🎄${CAST}🎄` : CAST;
+    snowCover.value = festive ? 1 : 0;
+    for (const hat of santaHats) hat.visible = festive;
+  }
+
   function applyTheme() {
+    dressForSeason();
     document.body.dataset.theme = settings.destination;
     if (game) buildArt();
   }
@@ -3268,6 +3298,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     enterChapter(storyStep);
     const theme = destinationOf(settings.map, step);
     if (theme !== settings.destination) { settings.destination = theme; document.body.dataset.theme = theme; }
+    dressForSeason();
     game = L.createGame({ seed, difficulty: settings.difficulty, fog: settings.fog, story: storyStep === 'tea', chase: storyStep === 'bunny', wood: storyStep === 'wood', board: storyStep === 'board' && !castle, castle, candy: storyStep === 'candy' });
     stopFall();
     aliceDraw = { ...game.alice };
@@ -6347,6 +6378,16 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
     effects = effects.filter((fx) => fx(now));
     drawFog(now);
+    if (festive) {   // Christmas: the trees round the edge, and snow
+      for (const [x, z] of christmasTrees()) emoji(ctx, '🎄', Math.min(game.width - 0.5, Math.max(0.5, x)) * t, Math.min(game.height - 0.5, Math.max(0.5, z)) * t, t * 1.1);
+      ctx.fillStyle = 'rgba(255, 255, 255, .85)';
+      for (let i = 0; i < 70; i++) {
+        const fall = now * SNOW.speed * (0.00004 + (i % 7) * 0.000006), x = (i * 0.618034 + Math.sin(now / 2600 + i) * 0.008 + 1) % 1, y = (i * 0.754878 + fall) % 1;
+        ctx.beginPath();
+        ctx.arc(x * bw, y * bh, 1.2 + (i % 3) * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     if (th && !seen(th.x, th.y)) teaMarker(ctx, (th.x + 0.5) * t, (th.y + 0.5) * t, t * 0.8);   // through the fog until found
     drawGrin(now);
     drawVeil(now);
@@ -6703,7 +6744,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   const aliceSprites = new Map();
 
   function aliceSprite(dir, pose, px, who = 'samyra') {
-    const key = `${who}:${dir}:${pose}:${px}`;
+    const key = `${who}:${dir}:${pose}:${px}${festive ? ':hat' : ''}`;
     if (!aliceSprites.has(key)) {
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(px * 0.8);
@@ -6711,9 +6752,33 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       const g = canvas.getContext('2d');
       g.setTransform(px, 0, 0, px, px * 0.4, px * 1.2);   // tile units, origin between Alice's feet
       paintAlice(g, dir, pose, GIRLS[who]);
+      if (festive) paintSantaHat(g, dir);
       aliceSprites.set(key, canvas);
     }
     return aliceSprites.get(key);
+  }
+
+  // Christmas: a Santa hat over the top of her head, its tip flopping over to one side (behind her, side on).
+  function paintSantaHat(g, dir) {
+    const d = dir === 'left' ? 1 : dir === 'right' ? -1 : 1;
+    Object.assign(g, { lineWidth: 0.01, strokeStyle: 'rgba(45, 30, 60, .5)', fillStyle: '#d8232f' });
+    g.beginPath();
+    g.moveTo(-0.092, -0.95);
+    g.quadraticCurveTo(-0.05 - d * 0.02, -1.16, d * 0.05, -1.15);
+    g.quadraticCurveTo(d * 0.14, -1.13, d * 0.15, -1.01);
+    g.quadraticCurveTo(d * 0.11, -1.06, d * 0.092, -0.95);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.roundRect(-0.108, -0.975, 0.216, 0.05, 0.025);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.arc(d * 0.15, -1, 0.032, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
   }
 
   const alicePose = () => (bobAmp > 0.3 ? 1 + (Math.floor(bobPhase / (Math.PI / 4)) % 4) : 0);   // 4 frames per tile
@@ -8777,6 +8842,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return { mat, texture, lathe, tube, fade, mats, textures };
   }
 
+  const snowCover = { value: 0 };   // Christmas: 1 while snow lies on the hedges, for their shader
   const hedgeTop = { value: 0 };   // how tall the hedges are now, for the shaders that make them lumpy
 
   // Real hedges aren't boxes. Every point of a hedge is nudged by one smooth, lumpy field laid over the whole maze,
@@ -8797,16 +8863,21 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     material.onBeforeCompile = (shader, renderer) => {
       fog(shader, renderer);
       shader.uniforms.hedgeTop = hedgeTop;
+      shader.uniforms.snowCover = snowCover;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${LUMPS}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vSnow;\n${LUMPS}`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
           vec3 lumpAt = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, lump0 = lumps(lumpAt), n0 = objectNormal;
           objectNormal = normalize(n0 - vec3(dot(lumps(lumpAt + vec3(0.01, 0.0, 0.0)) - lump0, n0),
-            dot(lumps(lumpAt + vec3(0.0, 0.01, 0.0)) - lump0, n0), dot(lumps(lumpAt + vec3(0.0, 0.0, 0.01)) - lump0, n0)) / 0.01);`)
+            dot(lumps(lumpAt + vec3(0.0, 0.01, 0.0)) - lump0, n0), dot(lumps(lumpAt + vec3(0.0, 0.0, 0.01)) - lump0, n0)) / 0.01);
+          vSnow = vec2(objectNormal.y, lump(lumpAt * 2.3));`)   // how far it faces up, and a wavy edge for the snow
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += lump0;');
       // The outer leaves have gaps, but not right at the roots, where the hedge grows thick to the ground.
       shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>',
-        '#ifdef USE_ALPHATEST\n\tif ( diffuseColor.a < alphaTest && vAlphaMapUv.y > 0.16 ) discard;\n\tdiffuseColor.a = 1.0;\n#endif');
+        '#ifdef USE_ALPHATEST\n\tif ( diffuseColor.a < alphaTest && vAlphaMapUv.y > 0.16 ) discard;\n\tdiffuseColor.a = 1.0;\n#endif')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vSnow;\nuniform float snowCover;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 1.0), snowCover * 0.88 * smoothstep(0.3, 0.75, vSnow.x + vSnow.y * 0.3));`);
     };
     return material;
   }
@@ -9046,6 +9117,163 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return { group, dome, stars, moon, toward };
   }
 
+  // ---------- Christmas (see isChristmas) ----------
+  // Snow: one cloud of points in a box round the camera, moved by its shader alone. The flakes belong to the world, not
+  // the screen: one that leaves the box on one side comes back on the other, so walking goes through the snow.
+  const SNOW = { flakes: 520, box: [15, 5, 15], speed: CALM_MOTION ? 0.35 : 1 };
+  function makeSnow() {
+    const rnd = seeded(2512), at = [], kind = [];
+    for (let i = 0; i < SNOW.flakes; i++) {
+      at.push(rnd() * SNOW.box[0], rnd() * SNOW.box[1], rnd() * SNOW.box[2]);
+      kind.push(rnd(), rnd());
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 2));
+    const box = `vec3(${SNOW.box.map((n) => n.toFixed(1)).join(', ')})`;
+    const material = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, eye: { value: new THREE.Vector3() }, tall: { value: 1 } },   // tall: the picture's height in pixels
+      vertexShader: `
+        attribute vec2 kind;
+        uniform float time, tall;
+        uniform vec3 eye;
+        varying float vShow;
+        void main() {
+          vec3 p = position;
+          p.y -= time * (0.45 + 0.3 * kind.x);
+          p.x += 0.25 * sin(time * 0.7 + kind.y * 6.28);
+          p.z += 0.2 * cos(time * 0.55 + kind.x * 6.28);
+          vec3 low = vec3(eye.x - 7.5, 0.0, eye.z - 7.5);
+          p = low + mod(p - low, ${box});
+          vec4 seen = viewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * seen;
+          float size = (0.026 + 0.022 * kind.y) * projectionMatrix[1][1] * tall * 0.5 / max(0.3, -seen.z);
+          gl_PointSize = clamp(size, 1.5, tall * 0.014);
+          vShow = smoothstep(0.5, 1.1, -seen.z) * (1.0 - smoothstep(6.0, 7.5, length(p.xz - eye.xz)));
+        }`,
+      fragmentShader: `
+        varying float vShow;
+        void main() {
+          float soft = 1.0 - smoothstep(0.25, 0.5, length(gl_PointCoord - 0.5));
+          gl_FragColor = vec4(1.0, 1.0, 1.0, 0.9 * soft * vShow);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false,
+    });
+    const flakes = new THREE.Points(geometry, material);
+    flakes.frustumCulled = false;   // the shader puts them round the camera
+    flakes.renderOrder = 5;
+    return flakes;
+  }
+
+  // Where the Christmas trees stand: [x, z, how big]. Always in or just past a hedge, never on ground Samyra can walk
+  // on, so nothing about a maze changes: a pair near where she starts, one near the way out, and one more in the hedge at
+  // the far side of the opening lawns (clear of the Tea Party's little doors).
+  function christmasTrees() {
+    const { width: w, height: h, start, exit } = game, far = game.board ? 0.4 : 0.9;
+    if (game.candy) return [[start.x + 5.5, start.y - 1.9, 1.15], [start.x + 5.5, start.y + 2.9, 1.15], [exit.x - 2, exit.y - 1.9, 1.2]];   // among the sweets: either side of the first straight, and by Santa's sleigh
+    const trees = [[start.x + 3.5, -far, 1.25], [start.x + 3.5, h + far, 1.25], [Math.min(w - 2, exit.x - 2.5), exit.y > h / 2 ? h + far : -far, 1.25]];
+    if (game.sneak) for (const [i, z] of [0.5, h - 0.5].entries()) trees[i] = [L.SNEAK.meadow + 0.5, z, 0.95];   // the Tulgey Wood: either side of the meadow's end
+    const lawn = game.garden || game.landing;
+    if (lawn) {
+      const x = lawn.x1 + 1, y = [-2, 2, -3, 3, -4, 4].map((d) => start.y + d)
+        .find((at) => at > 0 && at < h - 1 && game.grid[at * w + x] === 1 && !(game.doors || []).some((d) => Math.abs(d.y - at) < 1));
+      if (y !== undefined) trees.push([x + 0.5, y + 0.5, 0.8]);
+    }
+    return trees;
+  }
+
+  // Several plain shapes ([geometry, colour]) as one, so a whole tree is only a few things to draw.
+  function mergeColoured(parts) {
+    const position = [], normal = [], color = [], tint = new THREE.Color();
+    for (const [shape, paint] of parts) {
+      const flat = shape.index ? shape.toNonIndexed() : shape, n = flat.attributes.position.count;
+      for (const v of flat.attributes.position.array) position.push(v);
+      for (const v of flat.attributes.normal.array) normal.push(v);
+      tint.set(paint);
+      for (let i = 0; i < n; i++) color.push(tint.r, tint.g, tint.b);
+      flat.dispose();
+      shape.dispose();
+    }
+    const all = new THREE.BufferGeometry();
+    all.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    all.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    all.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    return all;
+  }
+
+  // A Christmas tree, 2.4 tall: tiers of snowy boughs, baubles, a gold garland, a star, presents at its foot, and two sets
+  // of fairy lights that twinkle turn about. animate(now) twinkles every tree at once.
+  function christmasScene(own) {
+    const group = new THREE.Group(), rnd = seeded(1225), solid = [], bulbs = [[], []];
+    const TIERS = [[0.3, 0.62, 0.85], [0.72, 0.52, 0.75], [1.1, 0.41, 0.65], [1.45, 0.29, 0.55], [1.75, 0.18, 0.45]];   // [foot, radius, height]
+    solid.push([new THREE.CylinderGeometry(0.08, 0.1, 0.4, 8).translate(0, 0.2, 0), '#6a4527']);
+    TIERS.forEach(([y, r, tall], i) => {
+      const bough = new THREE.ConeGeometry(r, tall, 18, 1), p = bough.attributes.position;
+      for (let k = 0; k < p.count; k++) {   // a jagged, drooping hem
+        if (p.getY(k) > 0) continue;
+        const a = Math.round((Math.atan2(p.getX(k), p.getZ(k)) / (Math.PI * 2)) * 18), out = Math.hypot(p.getX(k), p.getZ(k)) > 0.01 && a % 2 ? 0.84 : 1;
+        p.setXYZ(k, p.getX(k) * out, p.getY(k) + (out < 1 ? 0.05 : 0), p.getZ(k) * out);
+      }
+      bough.computeVertexNormals();
+      solid.push([bough.translate(0, y + tall / 2, 0), i % 2 ? '#1f7a3c' : '#1a6a34']);
+      solid.push([new THREE.ConeGeometry(r * 0.5, tall * 0.5, 14, 1, true).translate(0, y + tall * 0.755, 0), '#eef5ff']);   // snow on its shoulders
+      const n = Math.round(4 + r * 9), turn = rnd() * 6;
+      for (let k = 0; k < n; k++) {   // baubles and lights by turns, round the hem
+        const a = turn + (k / n) * Math.PI * 2, R = r * 0.86, at = [Math.sin(a) * R, y + 0.07 * (tall / 0.6), Math.cos(a) * R];
+        if (k % 2) solid.push([new THREE.SphereGeometry(0.042, 10, 8).translate(...at), ['#e0242f', '#f2c230', '#3f8be0', '#e85aa0'][(k + i) % 4]]);
+        else bulbs[(k / 2 + i) % 2 | 0].push([new THREE.SphereGeometry(0.026, 6, 5).translate(...at), ['#ffe27a', '#ff7a6a', '#8ad0ff'][(k / 2 + i) % 3]]);
+      }
+    });
+    const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.065 : 0.155;
+      return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r);
+    }));
+    const starShape = new THREE.ExtrudeGeometry(star, { depth: 0.03, bevelEnabled: false }).translate(0, 2.29, -0.015);
+    for (const set of bulbs) set.push([starShape.clone(), '#ffd84a']);   // lit by both sets, so it never goes dark
+    starShape.dispose();
+    for (const [x, z, s, box, bow] of [[0.42, 0.42, 0.2, '#d8232f', '#fff3d0'], [-0.4, 0.46, 0.16, '#3f8be0', '#ffffff'], [0.05, 0.6, 0.14, '#f2c230', '#d8232f']]) {
+      solid.push([new THREE.BoxGeometry(s, s * 0.8, s).translate(x, s * 0.4, z), box]);
+      solid.push([new THREE.BoxGeometry(s * 1.03, s * 0.83, s * 0.2).translate(x, s * 0.41, z), bow]);
+      solid.push([new THREE.BoxGeometry(s * 0.2, s * 0.83, s * 1.03).translate(x, s * 0.41, z), bow]);
+    }
+    const body = own(mergeColoured(solid)), bodyLook = own(fogged(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })));
+    const lit = bulbs.map((set) => [own(mergeColoured(set)), own(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }))]);
+    for (const [x, z, size] of christmasTrees()) {
+      const tree = new THREE.Group(), boughs = new THREE.Mesh(body, bodyLook);
+      boughs.castShadow = boughs.receiveShadow = true;
+      tree.add(boughs, ...lit.map(([shape, look]) => new THREE.Mesh(shape, look)));
+      tree.position.set(x, 0, z);
+      tree.scale.setScalar(size);
+      tree.rotation.y = Math.atan2(game.start.x + 0.5 - x, game.start.y + 0.5 - z);   // its star and presents towards where she starts
+      group.add(tree);
+    }
+    const animate = (now) => lit.forEach(([, look], i) => look.color.setScalar(CALM_MOTION ? 1 : 0.7 + 0.3 * Math.sin(now / 420 + i * Math.PI)));
+    return { group, animate };
+  }
+
+  // Snow lying in patches on a lawn, w × d tiles from (x, z), just over its grass: see-through where the grass shows.
+  function snowyLawn(own, x, z, w, d) {
+    const PX = 24, canvas = makeCanvas(w * PX, d * PX), g = canvas.getContext('2d'), rnd = seeded(612);
+    for (let i = 0; i < w * d * 1.1; i++) {
+      const cx = rnd() * canvas.width, cy = rnd() * canvas.height, r = PX * (0.4 + rnd() * 0.8), patch = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      patch.addColorStop(0, 'rgba(240, 246, 255, .85)');
+      patch.addColorStop(0.55, 'rgba(240, 246, 255, .6)');
+      patch.addColorStop(1, 'rgba(240, 246, 255, 0)');
+      g.fillStyle = patch;
+      g.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    const map = own(new THREE.CanvasTexture(canvas));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const snow = new THREE.Mesh(own(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2)), own(fogged(new THREE.MeshStandardMaterial({
+      map, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }))));
+    snow.position.set(x + w / 2, 0.0045, z + d / 2);
+    snow.receiveShadow = true;
+    snow.renderOrder = -0.5;   // under the shadows and paw prints
+    return snow;
+  }
+
   // The paintings for Chapter 1's sky, made once: three soft clouds, the balloon's stripes, and Samyra's name in
   // cloud.
   function skyPaintings() {
@@ -9279,6 +9507,12 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     group.add(hedges, ground);
     ground.visible = !game.candy;   // (the Land of Sweets has its own: see candyScene)
     if (yard) group.add(...gardenDressing(yard, own));
+    const christmas = festive ? christmasScene(own) : null;
+    if (christmas) {
+      group.add(christmas.group);
+      const meadow = game.sneak && { x0: 1, y0: 1, x1: L.SNEAK.meadow, y1: h - 2 };
+      for (const lawn of [yard, game.landing, meadow]) if (lawn) group.add(snowyLawn(own, lawn.x0, lawn.y0, lawn.x1 - lawn.x0 + 1, lawn.y1 - lawn.y0 + 1));
+    }
     // The Tulgey Wood: its hidden path is a hedge of its own that sinks into the ground and rises again (see updateWood).
     // Then the twisted trees, glowing toadstools, fireflies and mist.
     let wood = null;
@@ -9292,7 +9526,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       });
       leaves.castShadow = leaves.receiveShadow = inner.receiveShadow = true;
       leaves.customDepthMaterial = world.hedgeDepth;
-      const dressing = woodDressing(walls, tall, rnd, own);
+      const clear = festive ? walls.filter(([x, y]) => christmasTrees().every(([tx, tz]) => Math.hypot(x + 0.5 - tx, y + 0.5 - tz) > 2)) : walls;   // room for the Christmas trees
+      const dressing = woodDressing(clear, tall, rnd, own);
       group.add(leaves, inner, ...dressing.meshes);
       wood = { cells, leaves, inner, tall, dressing, at: null, portal: 0, matrix: new THREE.Matrix4() };
     }
@@ -9623,7 +9858,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     const board = game.board && boardScene(group, model, shadow, own);
     const castle = game.castle && castleScene(group, model, shadow, own);
     const candy = game.candy && candyScene(group, model, shadow, own);
-    world.maze = { group, trash, items, creatures, caterpillar, table, rabbit, bottle, exit, props, treats, flies, prints, roses, choir, croquet3d, sneak, wood, board, castle, candy, hedges: [hedges, cores, ...dressing], landing, skyline };
+    world.maze = { group, trash, items, creatures, caterpillar, table, rabbit, bottle, exit, props, treats, flies, prints, roses, choir, croquet3d, sneak, wood, board, castle, candy, hedges: [hedges, cores, ...dressing], landing, skyline, christmas };
     world.builtFor = game;
     world.theme = settings.destination;
   }
@@ -9770,6 +10005,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     sky.group.position.copy(camera.position);
     sky.stars.material.opacity = 0.8 * look.stars;
     if (world.maze.skyline) world.maze.skyline.animate(now, camera);
+    if (world.maze.christmas && !world.snow) scene.add(world.snow = makeSnow());
+    if (world.snow) world.snow.visible = !!world.maze.christmas;
+    if (world.maze.christmas) {
+      world.maze.christmas.animate(now);
+      const { time, eye: from, tall } = world.snow.material.uniforms;
+      time.value = (now / 1000) * SNOW.speed;
+      from.value.copy(camera.position);
+      tall.value = H * pr;
+    }
 
     const inSight = updateModels(now, fogAt);
     updateAlice(now, inSight);
@@ -10972,6 +11216,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
     const clear = (x0, y0, x1, y1) => { for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) keep.add(key(x, y)); };
     for (const f of c.friends) clear(f.x, f.y, f.x, f.y);
+    if (festive) for (const [x, z] of christmasTrees()) clear(x - 1, z - 1, x + 1, z + 1);
 
     // The chocolate river: a long pool right across the way, whipped cream along its banks, the wafer bridge's cane railings.
     const r0 = c.route[c.river.from], r1 = c.route[c.river.to], rx = (r0.x + r1.x + 1) / 2, rz = r0.y + 0.5, across = Math.abs(r1.x - r0.x) / 2 + 0.2, deep = 3.1;
@@ -11110,6 +11355,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     flakes.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
     const sugar = new THREE.Points(own(flakes), own(new THREE.PointsMaterial({ map: world.dot, size: 0.05, transparent: true, opacity: 0.85, depthWrite: false, fog: false })));
     sugar.frustumCulled = false;
+    sugar.visible = !festive;   // (at Christmas it snows instead)
     group.add(sugar);
     return {
       house, river, choc, sleigh, team, doorOpen: 0, sugar: { flakes, from, N, SPAN },
@@ -11146,7 +11392,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     cs.sleigh.animate(now, close ? 1 : 0);
     cs.sleigh.head.rotation.y = close ? 1.1 : 0;   // looking round at her, coming up beside him
     for (const deer of cs.team) deer.animate(now, 0);
-    if (CALM_MOTION) return;
+    if (CALM_MOTION || festive) return;
     const { flakes, from, N, SPAN } = cs.sugar, p = flakes.attributes.position, { x, z } = world.camera.position, wrap = (v) => ((v % SPAN) + SPAN) % SPAN;
     for (let i = 0; i < N; i++) p.setXYZ(i, x - SPAN / 2 + wrap(from[i * 3] - x + 0.25 * Math.sin(now / 1500 + i)), wrap(from[i * 3 + 1] - now / 2600) * 0.5, z - SPAN / 2 + wrap(from[i * 3 + 2] - z));
     p.needsUpdate = true;
@@ -11498,6 +11744,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return face;
   }
 
+  const santaHats = [];   // Christmas: every girl's hat (the maze's, the fall's and the slide's), shown and hidden together by dressForSeason
   function buildAlice3d(look = GIRLS.samyra) {
     const H = ALICE_HEAD, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DEG = Math.PI / 180, mats = [];
     const lerpKeys = (keys, s) => {   // interpolate rows of numbers keyed on their first entry
@@ -11649,6 +11896,19 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       put(new THREE.SphereGeometry(0.0125, 8, 6), BAND, head, side * 0.08, H.y + 0.03, H.z - 0.02);
     }
     neck.scale.setScalar(look.head);
+
+    // Christmas: a Santa hat, pulled on a little to the back of her head, its tip flopping down to her left.
+    const RED = mat('#d8232f', 0.8, { side: THREE.DoubleSide }), FLUFF = mat('#ffffff', 0.95), hat = node(head, 0, H.y + 0.038, H.z - 0.006);
+    const cone = [[0, 0.078], [0.02, 0.074], [0.045, 0.062], [0.07, 0.048], [0.095, 0.036], [0.12, 0.025], [0.145, 0.016], [0.165, 0.008]];
+    put(lathe(cone, 18, (v) => {   // past its crown the cone bends over, further and further
+      const a = Math.max(0, v.y - 0.045) / 0.12 * 2.1, spine = a > 0 ? 0.12 / 2.1 : 0;
+      if (a > 0) v.set(v.x * Math.cos(a) + spine * (1 - Math.cos(a)), 0.045 + spine * Math.sin(a) - v.x * Math.sin(a), v.z);
+    }), RED, hat);
+    put(new THREE.TorusGeometry(0.076, 0.0145, 8, 22).rotateX(Math.PI / 2), FLUFF, hat);
+    put(new THREE.SphereGeometry(0.021, 10, 8), FLUFF, hat, 0.093, 0.086, 0);
+    hat.rotation.set(-0.2, 0, -0.06);
+    hat.visible = festive;
+    santaHats.push(hat);
 
     // What her face is doing: `mood`, `talk` (her mouth moves, and a hand with it) and `glance` (how far she's turned her head, radians).
     let chat = 0, turned = 0;

@@ -3009,3 +3009,10 @@ test('soldier sneak stuck help in the page: the Rabbit’s tip (recordable), and
   assert.match(page, /ev\.hint === 'tip'[^]*?rabbitTip\('Psst, Samyra! Wait inside a green bush[^']*', spot, 6000\)/);
   assert.match(page, /const hint = L\.sneakHint\(game\);[^]*?sk\.hintRing\.visible = !!hint/);
 });
+
+test('the Christmas dressing is up through 31 December 2026, and gone from 1 January 2027 on', () => {
+  assert.equal(L.isChristmas(new Date(2026, 11, 25)), true);
+  assert.equal(L.isChristmas(new Date(2026, 11, 31, 23, 59, 59)), true);
+  assert.equal(L.isChristmas(new Date(2027, 0, 1)), false);
+  assert.equal(L.isChristmas(new Date(2027, 11, 25)), false);
+});
