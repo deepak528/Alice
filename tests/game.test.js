@@ -2220,13 +2220,14 @@ test('200 Tulgey Wood mazes per difficulty: always winnable along the way, and t
 
 // ---------- The Story's chapters ----------
 test('the Story’s chapters: in order, each with a name and picture, played by its story step', () => {
-  assert.deepEqual(L.CHAPTERS.map((c) => c.id), ['bunny', 'tea', 'wood', 'board', 'candy']);
-  assert.deepEqual(L.CHAPTERS.map((c) => c.name), ['Follow the White Rabbit', 'The Tea Party', 'The Tulgey Wood', 'The Looking-Glass', 'The Land of Sweets']);
+  assert.deepEqual(L.CHAPTERS.map((c) => c.id), ['bunny', 'tea', 'wood', 'board', 'candy', 'pole']);
+  assert.deepEqual(L.CHAPTERS.map((c) => c.name), ['Follow the White Rabbit', 'The Tea Party', 'The Tulgey Wood', 'The Looking-Glass', 'The Land of Sweets', 'The North Pole']);
   for (const c of L.CHAPTERS) assert.ok(c.icon);
   assert.ok(L.createGame({ seed: 1, story: true }).tea);
   assert.ok(L.createGame({ seed: 1, wood: true }).wood);
   assert.ok(L.createGame({ seed: 1, board: true }).board);
   assert.ok(L.createGame({ seed: 1, candy: true }).candy);
+  assert.ok(L.createGame({ seed: 1, pole: true }).pole);
 });
 
 test('the Story’s chapters reached: Chapter 1 always, each once, in story order; a bad save opens only Chapter 1', () => {
@@ -3008,6 +3009,71 @@ test('the Land of Sweets: open to whoever finished the Looking-Glass before ther
   assert.match(fn('loadReached'), /stickers\.includes\('board'\) \? 'candy'/);
   assert.match(page, /if \(!game\.waking\) \{ feast = null; startGate\('candy'\); return; \}/, 'the feast leads to the sweets, not home');
   assert.match(fn('startChapter'), /step === 'home'\) \{ wakeUp\(\); return; \}/, 'the sleigh leads home');
+});
+
+// ---------- The North Pole ----------
+const poleGame = (seed, difficulty = 'easy') => L.createGame({ seed, difficulty, pole: true });
+
+test('200 North Poles per difficulty: one trail at each fork with the shape in the sky, played through to the star', () => {
+  for (const difficulty of DIFFS) {
+    const turns = new Set();
+    for (const seed of SEEDS) {
+      const g = poleGame(seed, difficulty), p = g.pole, at = `${difficulty} seed ${seed}`;
+      assert.deepEqual(p.forks.map((f) => f.ways.length), L.POLE.ways[difficulty], at);
+      p.forks.forEach((f, i) => {
+        assert.equal(f.ways[f.right], f.sky, at);
+        assert.equal(new Set(f.ways).size, f.ways.length, `${at}: every trail its own shape`);
+        assert.ok(f.ways.every((s) => L.POLE.shapes.includes(s)), at);
+        if (i) assert.notEqual(f.sky, p.forks[i - 1].sky, `${at}: a new shape each time`);
+        turns.add(`${f.ways.length}:${f.right}`);
+      });
+      assert.deepEqual(L.poleGear(g, 0, 0), [], 'no gears before the workshop');
+      assert.deepEqual(L.poleStar(g), [], 'nor the star');
+      p.forks.forEach((f, i) => {
+        const [ev] = L.poleTrail(g, f.right);
+        assert.deepEqual([ev.type, ev.last], ['rightTrail', i === p.forks.length - 1], at);
+      });
+      assert.equal(p.part, 'workshop');
+      assert.equal(p.pegs.length, L.POLE.gears[difficulty]);
+      assert.deepEqual([...p.tray].sort(), [...p.pegs].sort(), `${at}: a gear for every ring`);
+      p.pegs.forEach((size, peg) => {
+        const events = L.poleGear(g, size, peg).map((ev) => ev.type);
+        assert.deepEqual(events, peg === p.pegs.length - 1 ? ['gearFits', 'machineOn'] : ['gearFits'], at);
+      });
+      assert.equal(g.status, 'playing');
+      assert.deepEqual(L.poleStar(g).map((ev) => ev.type), ['starOn']);
+      assert.equal(g.status, 'won');
+    }
+    assert.ok(turns.has('3:0') && turns.has('3:1') && turns.has('3:2'), 'the right trail can be any of them');
+  }
+  assert.deepEqual(poleGame(7).pole, poleGame(7).pole);
+  assert.notDeepEqual(poleGame(7).pole.forks, poleGame(8).pole.forks);
+});
+
+test('the North Pole: a wrong trail or gear costs nothing, and can be tried again for ever', () => {
+  const g = poleGame(3, 'hard'), p = g.pole, f = p.forks[0], wrong = (f.right + 1) % f.ways.length;
+  for (let i = 1; i <= 20; i++) {
+    const [ev] = L.poleTrail(g, wrong);
+    assert.deepEqual([ev.type, ev.shape, p.at, p.misses, g.status], ['wrongTrail', f.ways[wrong], 0, i, 'playing']);
+  }
+  assert.deepEqual(L.poleTrail(g, 7), [], 'no such trail');
+  assert.deepEqual(L.move(g, 'up'), [], 'she rides: no walking about');
+  for (const { right } of p.forks) L.poleTrail(g, right);
+  assert.equal(p.misses, 0);
+  const small = p.pegs.indexOf(0), big = p.pegs.indexOf(4);
+  assert.equal(L.poleGear(g, 4, small)[0].tooBig, true);
+  assert.equal(L.poleGear(g, 0, big)[0].tooBig, false);
+  assert.ok(p.placed.every((on) => !on));
+  assert.equal(L.poleGear(g, 0, small)[0].type, 'gearFits');
+  assert.deepEqual(L.poleGear(g, 0, big), [], 'that gear is already on');
+  assert.equal(p.part, 'workshop');
+});
+
+test('the North Pole: after the Land of Sweets, open to whoever finished that before there was one; then the sleigh home', () => {
+  assert.deepEqual(L.chaptersReached(['bunny', 'candy'], 'pole'), ['bunny', 'candy', 'pole']);
+  assert.match(fn('loadReached'), /'pole'/);
+  assert.match(page, /startGate\('pole'\)/, 'the sweets lead to the North Pole');
+  assert.match(fn('starLit'), /chapterSticker\('pole'[^]*startGate\('home'\)/, 'the star, the sticker, then home');
 });
 
 // ---------- Voices: one speaker at a time, with a clear pause between them (playtest fixes) ----------
