@@ -646,14 +646,14 @@ const MazeLogic = (() => {
   const SNEAK = {
     meadow: 7, width: 16, span: 9, hedges: 7, range: 3, every: 2, chainMs: 20000,   // caught: chained up this long
     // One soldier now and then turns round, every `every` beats, and looks the other way for `beats` beats. Which one,
-    // and when in his round, is new each game (`guard` is the one when there's no seed to choose by).
+    // and when in his round, is new each game (`guard` is the one when there's no seed to choose by). Never on Easy.
     glance: { guard: 2, every: 15, beats: 5 },
-    // Dry, rustly bushes (one in each column of three): stepping in, the nearest soldier (within `reach` columns) turns to
-    // look her way for `beats` beats, and while he looks, a rustly bush doesn't hide her.
-    rustle: { reach: 4, beats: 4 },
+    // A golden key is hidden in one of the bushes (a new one each game), and the gate out of the clearing into the wood
+    // stays locked till Alice finds it. Once she's looked in `searchHelp` bushes without finding it, the way to it glows.
+    searchHelp: 5,
     easeAfter: 3,   // caught this often, the soldiers march a beat slower (a child never gets stuck)
     // Stuck help, once the padlock breaks loose: caught `tipAfter` times, the White Rabbit pops up with a tip; from
-    // `glowAfter` on, the next leafy bush on her way glows gold (then the next, as she reaches each).
+    // `glowAfter` on, the next bush on her way (to the key, then to the gate) glows gold (then the next, as she reaches each).
     tipAfter: 2, glowAfter: 3,
     guards: [3, 7, 11, 15],   // their columns, counted in the clearing (the first, third: from the top; the others from the bottom)
     bushes: [[2, 2], [5, 3], [9, 3], [13, 3], [16, 2]],   // [column in the clearing, how many]: spread up and down it
@@ -1367,7 +1367,10 @@ const MazeLogic = (() => {
     const { things, cat, tree, critters } = wood, of = (kind) => things.filter((t) => t.kind === kind);
     const { sneak, bridge, ox, width, grid, start: begin, bushWay, hedges } = sneakLayout(maze, mid, rng), shift = (p) => ({ ...p, x: p.x + ox });
     sneak.glancer = Math.floor(vary() * SNEAK.guards.length);
+    if (difficulty === 'easy') sneak.glancer = -1;   // (on Easy nobody does: they only turn at the ends of their march)
     sneak.glanceAt = Math.floor(vary() * SNEAK.glance.every);
+    const hide = makeRng((seed ^ 0x51ed27b) >>> 0), { x: kx, y: ky } = sneak.bushes[Math.floor(hide() * sneak.bushes.length)];
+    sneak.keyAt = { x: kx, y: ky };   // which bush hides the golden key (its own stream too, so the woods stay as they were)
     const secret = shift(of('secret')[0]), wake = of('wake')[0], den = shift(way[wake.i - WOOD.jabberwock.behind]);
     grid[secret.y * width + secret.x] = 1;   // the hidden path: trees, until the Cat's riddle is answered
     const start = { ...begin }, exit = shift(to), there = shift(cat);
@@ -1420,27 +1423,26 @@ const MazeLogic = (() => {
       for (let k = 0; k < n; k++) {
         const lo = 1 + Math.round(band * k), hi = Math.round(band * (k + 1)), rows = [];
         for (let y = lo; y <= hi; y++) rows.push(y);
-        bushes.push({ x: x0 - 1 + col, y: rows[Math.floor(rng() * rows.length)], rustly: false });
+        bushes.push({ x: x0 - 1 + col, y: rows[Math.floor(rng() * rows.length)], searched: false });
       }
-      if (n >= 3) bushes[bushes.length - n + Math.floor(rng() * n)].rustly = true;   // one dry, rustly bush in the column
+      if (n >= 3) rng();   // (a draw no longer used, kept so every seed still grows the same wood)
     }
     return {
       ox, width, grid, start: { x: 2, y: mid }, bushWay, hedges: { x0: b0, x1: b1 },
       sneak: {
-        x0, x1, start: { x: x0, y: mid }, back: { x: b1, y: mid }, bushes, done: false, beats: 0, caught: 0, chained: 0, met: false,
-        guards: SNEAK.guards.map((col, i) => ({ ...(i % 2 ? { x: x0 - 1 + col, y: height - 2, dir: -1 } : { x: x0 - 1 + col, y: 1, dir: 1 }), hold: 0, turnBack: false, alert: false })),
+        x0, x1, start: { x: x0, y: mid }, back: { x: b1, y: mid }, bushes, done: false, beats: 0, caught: 0, chained: 0, met: false, key: false, gate: { x: ox, y: mid }, bumped: false,
+        guards: SNEAK.guards.map((col, i) => ({ ...(i % 2 ? { x: x0 - 1 + col, y: height - 2, dir: -1 } : { x: x0 - 1 + col, y: 1, dir: 1 }), hold: 0, turnBack: false })),
       },
       bridge: { x0: M + 1, x1: M + span, y: mid, gap: M + 1 + (span - 1) / 2, fixed: false, told: false, fed: [] },   // the gap: its middle plank
     };
   }
 
-  // Is Alice hidden from the soldiers: in a bush (a rustly one only while no soldier is looking her way), behind the short
-  // bush at the clearing's edge, or out of the clearing?
+  // Is Alice hidden from the soldiers: in a bush, behind the short bush at the clearing's edge, or out of
+  // the clearing?
   function hidden(state, at = state.alice) {
     const s = state.sneak;
     if (!s || s.done || at.x < s.x0 || at.x > s.x1 || (at.x === s.start.x && at.y === s.start.y)) return true;
-    const bush = s.bushes.find((b) => b.x === at.x && b.y === at.y);
-    return !!bush && !(bush.rustly && s.guards.some((g) => g.alert));
+    return s.bushes.some((b) => b.x === at.x && b.y === at.y);
   }
 
   // Does soldier `g` see the tile at (x, y)? In his V ahead of him, or his own tile (walking right into him).
@@ -1463,7 +1465,6 @@ const MazeLogic = (() => {
     state.alice = { ...state.sneak.back };   // pushed back into the end of the bush maze
     state.sneak.caught++;
     state.sneak.chained = Math.ceil(SNEAK.chainMs / state.cfg.tickMs);   // beats till the padlock breaks loose
-    for (const q of state.sneak.guards) if (q.alert) Object.assign(q, { hold: 0, alert: false });   // (they stop looking)
     state.lost = 0;
     reveal(state);
     events.push({ type: 'spotted', guard: state.sneak.guards.indexOf(g), from, text: `“Halt! No trespassing in the Queen’s wood!” The card soldiers chain Samyra up with a padlock and push her back into the bushes. The lock will break loose in ${SNEAK.chainMs / 1000} seconds…${state.sneak.caught === SNEAK.easeAfter ? ' (The soldiers are getting tired: they march a little slower now.)' : ''}` });
@@ -1544,8 +1545,8 @@ const MazeLogic = (() => {
   }
 
   // The soldiers' march: every SNEAK.every beats, each steps one tile along his column (or, at the end of it, turns round).
-  // One beat of the soldiers (sneak `s`, in a clearing `height` tall): a soldier standing still (turned round, or looking
-  // at a rustly bush) counts down, then turns back (or just marches on); the one who glances turns round every so often;
+  // One beat of the soldiers (sneak `s`, in a clearing `height` tall): a soldier standing still (turned round) counts
+  // down, then turns back; the one who glances (nobody on Easy) turns round every so often;
   // and every few beats (one more once she's been caught often) each of the rest steps along his column, turning round at
   // its ends. Whether anyone moved or turned.
   function guardBeat(s, height) {
@@ -1556,7 +1557,7 @@ const MazeLogic = (() => {
       if (g.hold > 0) {
         if (--g.hold === 0) {
           if (g.turnBack) g.dir = -g.dir;
-          g.turnBack = g.alert = false;
+          g.turnBack = false;
           changed = true;
         }
         return;
@@ -1585,28 +1586,35 @@ const MazeLogic = (() => {
     if (guardBeat(s, state.height) && !s.done) spot(state, events);
   }
 
-  // Stuck help in the soldiers' clearing (caught SNEAK.glowAfter times or more, and free): the next leafy bush on her way,
-  // the nearest one in the nearest column of bushes further on than she is. Null before then, once she's past them all,
-  // or while she's chained up.
+  // Stuck help in the soldiers' clearing (caught SNEAK.glowAfter times or more, or she's looked in SNEAK.searchHelp bushes
+  // and still has no key): the bush to creep to next, the nearest one in the next column on her way: to the key's bush
+  // (either way across), or once she has the key, on towards the gate. Null before then, once she's past them all, or
+  // while she's chained up.
   function sneakHint(state) {
     const s = state.sneak;
-    if (!s || s.done || s.chained > 0 || s.caught < SNEAK.glowAfter) return null;
-    const { x, y } = state.alice, ahead = s.bushes.filter((b) => !b.rustly && b.x > x);
+    if (!s || s.done || s.chained > 0) return null;
+    if (s.caught < SNEAK.glowAfter && (s.key || s.bushes.filter((b) => b.searched).length < SNEAK.searchHelp)) return null;
+    const { x, y } = state.alice, goal = s.key ? s.x1 + 1 : s.keyAt.x, way = Math.sign(goal - x);
+    if (!s.key && goal === x) return s.keyAt;
+    const ahead = s.bushes.filter((b) => (b.x - x) * way > 0);
     if (!ahead.length) return null;
-    const col = Math.min(...ahead.map((b) => b.x));
-    return ahead.filter((b) => b.x === col).reduce((best, b) => (Math.abs(b.y - y) < Math.abs(best.y - y) ? b : best));
+    const near = Math.min(...ahead.map((b) => Math.abs(b.x - x)));
+    if (!s.key && Math.abs(goal - x) === near) return s.keyAt;
+    return ahead.filter((b) => Math.abs(b.x - x) === near).reduce((best, b) => (Math.abs(b.y - y) < Math.abs(best.y - y) ? b : best));
   }
 
-  // Alice steps into a dry, rustly bush: the nearest soldier (if one's near enough) turns to look her way, and stands.
-  function rustle(state, events) {
-    const s = state.sneak, { x, y } = state.alice;
-    if (!s.bushes.some((b) => b.rustly && b.x === x && b.y === y)) return;
-    let near = -1;
-    s.guards.forEach((g, i) => { if (Math.abs(g.x - x) <= SNEAK.rustle.reach && (near < 0 || Math.abs(g.x - x) < Math.abs(s.guards[near].x - x))) near = i; });
-    if (near < 0) return;
-    const g = s.guards[near];
-    Object.assign(g, { dir: y >= g.y ? 1 : -1, hold: SNEAK.rustle.beats, turnBack: false, alert: true });
-    events.push({ type: 'rustle', guard: near, text: 'Crackle, crackle! The dry leaves rustle… a soldier turns to look!' });
+  // Alice creeps into a bush and looks for the golden key (till she has it): it's there, or it isn't.
+  function searchBush(state, events) {
+    const s = state.sneak, { x, y } = state.alice, bush = s.bushes.find((b) => b.x === x && b.y === y);
+    if (!bush || s.key || bush.searched) return;
+    bush.searched = true;
+    if (x === s.keyAt.x && y === s.keyAt.y) {
+      s.key = true;
+      events.push({ type: 'foundKey', text: 'Samyra found the golden key! Now creep to the gate on the far side.' });
+      return;
+    }
+    const glow = s.caught < SNEAK.glowAfter && s.bushes.filter((b) => b.searched).length === SNEAK.searchHelp;   // help starts now
+    events.push({ type: 'noKey', glow, text: glow ? '✨ No key here… but look, a bush is glowing gold! Follow the glow to the key.' : 'No key in this bush. Try another one!' });
   }
 
   // The Looking-Glass's squares: numbered row by row from the far left corner. The square a tile is on (-1 off the
@@ -2437,6 +2445,12 @@ const MazeLogic = (() => {
       events.push({ type: 'locked', text: 'The garden gate is locked. Only the Queen’s golden key will open it!' });
       return events;
     }
+    const sn = state.sneak;
+    if (sn && !sn.done && !sn.key && nx === sn.gate.x && ny === sn.gate.y) {   // the soldiers' gate: locked till she's found the key
+      events.push({ type: 'gateLocked', first: !sn.bumped, text: 'The gate is locked! The golden key is hidden in one of the green bushes.' });
+      sn.bumped = true;
+      return events;
+    }
     const gap = state.bridge;
     if (gap && !gap.fixed && ny === gap.y && nx === gap.gap) {   // the bridge's missing plank: no way over, till the fish help
       events.push({ type: 'gap', text: 'A plank is missing from the middle of the bridge! Feed the fish, and they’ll help.' });
@@ -2451,11 +2465,11 @@ const MazeLogic = (() => {
     state.steps++;
     events.push({ type: 'moved' });
     if (state.sneak && !state.sneak.done) {
-      if (nx > state.sneak.x1) {   // out of the clearing, into the wood: past the soldiers
+      if (nx > state.sneak.x1) {   // through the gate, into the wood: past the soldiers
         state.sneak.done = true;
-        events.push({ type: 'sneaked', text: 'Samyra slips past the last soldier into the wood. The card soldiers never saw her!' });
+        events.push({ type: 'sneaked', text: 'Click! The golden key turns, and Samyra slips through the gate into the wood, past the last soldier!' });
       } else {
-        rustle(state, events);
+        searchBush(state, events);
         spot(state, events);
         if (state.alice.x !== nx || state.alice.y !== ny) return events;
       }
@@ -3260,7 +3274,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // when she reaches them); then he hops off towards the bridge. A tap, Space or Enter skips it. [ms from the start, what happens]
   const WOOD_GOAL = 'Find the Cheshire Cat, before the Jabberwock finds you! The fireflies show the way. 😸';
   const BRIDGE_GOAL = 'Cross the bridge over the river! 🌉';
-  const SNEAK_GOAL = 'Sneak past the card soldiers! They’re hunting for the Cat too. Hide in the bushes 🌳 and wait till they look away.';
+  const SNEAK_GOAL = 'Find the golden key 🔑 hidden in a bush, then open the gate! Hide in the bushes 🌳 till the soldiers look away.';
   const BOARD_GOAL = 'Find Dinah’s kitten 🐱 on the far side of the board! Watch the squares light up, then walk the same way.';
   // The Looking-Glass's opening: the storyteller, then the White Rabbit pops up beside Alice and tells her why she's
   // here (the kitten is lost across the board) and how to cross (watch the squares, walk the same way); then he's late.
@@ -3392,13 +3406,17 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // Out of the bush maze, the Rabbit is waiting in the short bush at the clearing's edge, right before the soldiers. One line
   // at a time (played like the opening, so a tap skips it), he tells her to get across without being seen, and where to
-  // hide; then he looks at his watch, he's late, and he vanishes.
+  // hide, and about the golden key; then he looks at his watch, he's late, and he vanishes. (On Easy no soldier turns
+  // round on the way, so he doesn't say one does.)
   const SOLDIERS_TALK = [
     [0, () => rabbitTip('Psst! Samyra! In here, in the bush!', { ...game.sneak.start }, 2600, true)],
     [2800, () => speak('rabbit', 'Just past this bush, the Queen’s card soldiers march up and down. You must get across without being seen!', 5600, true)],
     [8600, () => speak('rabbit', 'Each soldier sees the yellow patch in front of him. Hide in the bushes 🌳, and only creep out when he looks away.', 5800, true)],
-    [14600, () => speak('rabbit', 'But mind the dry brown bushes 🍂: they rustle, and a soldier will turn to look! And one soldier sometimes turns round.', 5800, true)],
-    [20600, () => speak('rabbit', 'If they catch you, they’ll chain you up for a while!', 3400, true)],
+    [14600, () => speak('rabbit', 'A golden key is hidden in one of the bushes. Find it, and it will open the gate on the far side!', 5800, true)],
+    [20600, () => {
+      if (game.sneak.glancer < 0) speak('rabbit', 'If they catch you, they’ll chain you up for a while!', 3400, true);
+      else speak('rabbit', 'One soldier sometimes turns round! And if they catch you, they’ll chain you up for a while!', 3400, true);
+    }],
     [24200, () => { speak('rabbit', 'Oh my ears and whiskers, look at the time! I’m late, I’m late!', 3400, true); sfx('pickup'); }],
     [27800, () => endWoodIntro()],
   ];
@@ -4496,7 +4514,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // How Samyra (and Arianna with her) feels: a moment's feeling from what's just happened, or whatever's going on now.
   const FEELS = {
-    happy: ['cleared', 'treat', 'sung', 'key', 'grow', 'sit', 'won', 'secretPath', 'guardAsleep', 'pikesOpen', 'pathDone', 'kitten', 'arrive', 'unchained', 'sneaked', 'mended', 'jabberwockGone', 'pickup'],
+    happy: ['cleared', 'treat', 'sung', 'key', 'grow', 'sit', 'won', 'secretPath', 'guardAsleep', 'pikesOpen', 'pathDone', 'kitten', 'arrive', 'unchained', 'foundKey', 'sneaked', 'mended', 'jabberwockGone', 'pickup'],
     surprised: ['shrink', 'drink', 'wobble', 'hurt', 'jabberwock', 'jabberwockCaught', 'spotted', 'noRoom', 'dive'],
   };
   let feeling = { mood: 'calm', until: 0 };
@@ -5287,12 +5305,22 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
             });
           } else if (ev.hint === 'glow') setTimeout(() => say('✨ Look, a bush is glowing gold! Creep into it when the soldier looks away.'), 2500);
           break;
-        case 'rabbitMeets': releaseAll(); setFacing('right', true); briefSoldiers(); break;
-        case 'rustle': sfx('blocked'); say(ev.text); break;   // a dry bush: a soldier turns to look
+        case 'rabbitMeets': releaseAll(); setFacing('right', true); renderHud(); briefSoldiers(); break;
+        case 'noKey': say(ev.text); break;   // an empty bush
+        case 'foundKey':   // the golden key, for the gate out of the soldiers' clearing
+          sfx('win'); say(ev.text); renderHud(); banner('🔑 The golden key');
+          sparkle(game.alice.x, game.alice.y, 'key');
+          narrate('Samyra found the golden key! Now creep to the gate.');
+          break;
+        case 'gateLocked':
+          sfx('blocked'); say(ev.text);
+          if (ev.first) narrate('The gate is locked! The golden key is hidden in one of the green bushes.');
+          break;
         case 'sneaked': {   // and the Cat's grin shows her the way on
           sfx('clear');
-          banner('🤫 Past the soldiers!');
+          banner('🔓 Past the soldiers!');
           say(ev.text);
+          renderHud();
           const from = game;
           setTimeout(() => { if (game === from) { showGrin(performance.now(), 'Psst! This way, Samyra, before they find me!'); say(WOOD_GOAL); } }, 1600);
           break;
@@ -5355,7 +5383,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   function renderHud() {
     if (!game) return;
-    el.letters.hidden = !game.tea;   // the Tea Party: the golden key, once the Queen has given it
+    const locked = !!game.sneak && game.sneak.met && !game.sneak.done;   // in the soldiers' clearing, before its gate
+    el.letters.hidden = !game.tea && !locked;   // the golden key: the Tea Party's, once the Queen has given it, or the soldiers' gate's
+    if (locked) {
+      const slot = Object.assign(document.createElement('span'), {
+        className: game.sneak.key ? 'slot held' : 'slot', title: game.sneak.key ? 'The golden key' : 'The gate is locked: find the golden key',
+      });
+      if (game.sneak.key) slot.append(toolIcon('key')); else slot.textContent = '🔒';
+      el.letters.replaceChildren(slot);
+    }
     if (game.tea) {
       el.letters.replaceChildren(Object.assign(document.createElement('span'), {
         className: game.key ? 'slot held' : 'slot', title: game.key ? 'The golden key' : 'The gate is locked',
@@ -5805,7 +5841,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
           }
           emoji(ctx, i === L.GREEDY ? '🐡' : glowing ? '🐠' : '🐟', f.x * t, f.z * t, t * (i === L.GREEDY ? 0.65 : glowing ? 0.55 : 0.4));
         }
-        for (const b of s.bushes) emoji(ctx, b.rustly ? '🍂' : '🌳', (b.x + 0.5) * t, (b.y + 0.5) * t, t * 0.95);   // (dry leaves: a rustly bush)
+        for (const b of s.bushes) emoji(ctx, '🌳', (b.x + 0.5) * t, (b.y + 0.5) * t, t * 0.95);
+        if (seen(s.gate.x, s.gate.y)) drawGate(s.gate, s.key || s.done);   // the locked gate into the wood
         for (const at of [game.start, s.start]) emoji(ctx, '🌿', (at.x + 0.85) * t, (at.y + 0.25) * t, t * 0.6);   // the short bushes
         s.guards.forEach((g, i) => {
           const d = guardDraw[i], cx = (d.x + 0.5) * t, cy = (d.y + 0.5) * t, r = (L.SNEAK.range + 0.5) * t;
@@ -5972,7 +6009,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         ctx.textAlign = 'center';
         ctx.fillText(String(Math.ceil((s.chained * game.cfg.tickMs) / 1000)), ax + t * 0.28, ay - t * 0.55);
       }
-      if (game.tea && game.key) drawTool(ctx, 'key', ax + t * 0.3, ay - t * (0.05 + 0.25 * pose.hold), t * 0.42);   // the golden key in her hand
+      if (holdsKey()) drawTool(ctx, 'key', ax + t * 0.3, ay - t * (0.05 + 0.25 * pose.hold), t * 0.42);   // the golden key in her hand
     }
     if (game.seat && seen(game.seat.x, game.seat.y)) {   // her chair, its back towards us, over her as she sits
       drawCreature('chair', (game.seat.x + 0.5) * t, (game.seat.y + 0.55 + pose.chair) * t, t * 0.9, 1, now, Math.round(t * 0.9 * dpr));
@@ -6280,30 +6317,36 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
   }
 
+  // Whether Alice has a golden key in her hand: the Tea Party's, or the soldiers' gate's (till she's through it).
+  const holdsKey = () => (game.tea ? !!game.key : !!game.sneak && game.sneak.key && !game.sneak.done);
+
+  // A garden gate drawn flat at tile `at`, locked with a golden padlock until it's `open`.
+  function drawGate(at, open) {
+    const t = tile, cx = (at.x + 0.5) * t, cy = (at.y + 0.5) * t;
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, t * 0.6);
+    glow.addColorStop(0, `rgba(255, 220, 140, ${open ? 0.95 : 0.4})`);
+    glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - t * 0.6, cy - t * 0.6, t * 1.2, t * 1.2);
+    ctx.fillStyle = '#d8cdb8';
+    for (const s of [-1, 1]) ctx.fillRect(cx + s * t * 0.36 - t * 0.05, cy - t * 0.36, t * 0.1, t * 0.7);   // posts
+    ctx.strokeStyle = '#d4a020';
+    ctx.lineWidth = Math.max(1, t * 0.04);
+    ctx.beginPath();
+    ctx.arc(cx, cy - t * 0.1, t * 0.3, Math.PI, 0);   // the arch
+    const half = open ? 0.08 : 0.3;   // the railings, drawn back to the posts once the gate is open
+    for (let k = 0; k < 4; k++) {
+      const x = (k < 2 ? -0.31 + k * half / 2 : 0.31 - (k - 2) * half / 2) * t;
+      ctx.moveTo(cx + x, cy - t * 0.2);
+      ctx.lineTo(cx + x, cy + t * 0.32);
+    }
+    ctx.stroke();
+    emoji(ctx, open ? '🔓' : '🔒', cx, cy + t * 0.05, t * 0.32);
+  }
+
   function drawExit(now) {
     const t = tile, cx = (game.exit.x + 0.5) * t, cy = (game.exit.y + 0.5) * t;
-    if (game.tea) {   // the Tea Party: the garden gate, locked with a golden padlock until Alice has the key
-      const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, t * 0.6);
-      glow.addColorStop(0, `rgba(255, 220, 140, ${game.key ? 0.95 : 0.4})`);
-      glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(cx - t * 0.6, cy - t * 0.6, t * 1.2, t * 1.2);
-      ctx.fillStyle = '#d8cdb8';
-      for (const s of [-1, 1]) ctx.fillRect(cx + s * t * 0.36 - t * 0.05, cy - t * 0.36, t * 0.1, t * 0.7);   // posts
-      ctx.strokeStyle = '#d4a020';
-      ctx.lineWidth = Math.max(1, t * 0.04);
-      ctx.beginPath();
-      ctx.arc(cx, cy - t * 0.1, t * 0.3, Math.PI, 0);   // the arch
-      const half = game.key ? 0.08 : 0.3;   // the railings, drawn back to the posts once the gate is open
-      for (let k = 0; k < 4; k++) {
-        const x = (k < 2 ? -0.31 + k * half / 2 : 0.31 - (k - 2) * half / 2) * t;
-        ctx.moveTo(cx + x, cy - t * 0.2);
-        ctx.lineTo(cx + x, cy + t * 0.32);
-      }
-      ctx.stroke();
-      emoji(ctx, game.key ? '🔓' : '🔒', cx, cy + t * 0.05, t * 0.32);
-      return;
-    }
+    if (game.tea) { drawGate(game.exit, game.key); return; }   // the Tea Party: the garden gate, locked until Alice has the key
     if (settings.destination === 'home') {
       const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, t * 0.6);
       glow.addColorStop(0, 'rgba(255, 210, 120, .9)');
@@ -9203,9 +9246,13 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         own(new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.7, depthWrite: false })));
       hintRing.visible = false;
       group.add(hintRing);
+      const gate = gardenGate(own, () => game.sneak.done || (game.sneak.key && game.alice.x >= game.sneak.x1 - 1));   // opens as she comes up with the key
+      gate.group.position.set(game.sneak.gate.x + 0.5, 0, game.sneak.gate.y + 0.5);
+      gate.group.rotation.y = -Math.PI / 2;   // facing back across the clearing
+      group.add(gate.group);
       sneak = {
-        water, bridge, crumbs, ring, hintRing, shortBushes, chains, hide: 0,
-        bushes: game.sneak.bushes.map((b) => ({ b, model: model(b.rustly ? 'drybush' : 'hidingbush'), shadow: shadow(0.6) })),
+        gate, water, bridge, crumbs, ring, hintRing, shortBushes, chains, hide: 0,
+        bushes: game.sneak.bushes.map((b) => ({ b, model: model('hidingbush'), shadow: shadow(0.6) })),
         guards: game.sneak.guards.map(() => {
           const v = new THREE.Mesh(viewGeometry, own(new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide })));
           group.add(v);
@@ -9379,7 +9426,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     if (landing) landing.doorGlows = doorGlows;
     if (world.heldKey) world.heldKey.removeFromParent();   // the golden key, in Alice's right hand once she has it
     world.heldKey = null;
-    if (game.tea) {
+    if (game.tea || game.sneak) {
       const key = model('key');
       world.alice.hand.add(key.group);
       key.group.position.set(...ALICE_HOLD);
@@ -9408,7 +9455,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }) : [];
     // The exit faces the way in, with its light just in front of it: in Follow the White Rabbit, the old oak with its rabbit hole.
     const exit = game.castle ? castleBuild(own) : game.board ? { group: new THREE.Group(), animate() {} }
-      : game.chase ? model('oak') : game.tea ? gardenGate(own) : settings.destination === 'home' ? cottage(own) : portalArch(own);
+      : game.chase ? model('oak') : game.tea ? gardenGate(own, () => game.key) : settings.destination === 'home' ? cottage(own) : portalArch(own);
     const way = Object.values(L.DIRS).find(([dx, dy]) => L.isOpen(game, game.exit.x + dx, game.exit.y + dy)) || [0, 1];
     exit.group.position.set(game.exit.x + 0.5, 0, game.exit.y + 0.5);
     exit.group.rotation.y = Math.PI / 2 - Math.atan2(way[1], way[0]);
@@ -9696,7 +9743,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
       ground(chairShadow, cx, cz, 0.6);
       stand(chair, cx, cz, 0, 1);
     }
-    if (world.heldKey) world.heldKey.visible = game.tea && game.key;
+    if (world.heldKey) world.heldKey.visible = holdsKey();
     if (maze.sneak) {   // the Tulgey Wood's way in: the bushes (rustling when Alice hides in one), the soldiers marching with their
       // views on the grass (red when one spots her), the fish swimming below the bridge (leaping for crumbs)
       const sk = maze.sneak, s = game.sneak, br = game.bridge, red = spottedAt && now - spottedAt.at < 900, glow = 0.75 + 0.25 * Math.sin(now / 260);
@@ -9708,7 +9755,8 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         ground(shadow, x, z, 0.5);
         stand(model, x, z, 0, 1);
       }
-      const hint = L.sneakHint(game);   // stuck help: a gold ring round the next leafy bush, pulsing
+      sk.gate.animate(now);
+      const hint = L.sneakHint(game);   // stuck help: a gold ring round the next bush on her way, pulsing
       sk.hintRing.visible = !!hint && !escort;
       if (hint) {
         sk.hintRing.position.set(hint.x + 0.5, 0.03, hint.y + 0.5);
@@ -9728,7 +9776,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
         model.group.position.set(x, 0, z);
         model.group.rotation.y += Math.atan2(Math.sin(face - model.group.rotation.y), Math.cos(face - model.group.rotation.y)) * 0.2;
         model.animate(now, d.walk);
-        model.look((red && spottedAt.guard === i) || g.alert || g.turnBack || (j >= 0 && ep.walk < 1));   // ("!" while he's caught her, or stopped to look)
+        model.look((red && spottedAt.guard === i) || g.turnBack || (j >= 0 && ep.walk < 1));   // ("!" while he's caught her, or turned round)
         ground(shadow, x, z, 0.5);
         stand(model, x, z, 0, 1);
         view.visible = !s.done;
@@ -11866,11 +11914,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
 
   // A hiding bush in 3D (the Queen's garden): a big round leafy bush, deep and light greens heaped together, dotted with
   // little white and pink flowers. Alice can tuck herself inside. animate(now, rustle) shakes and squashes it (rustle 0..1).
-  // shine(k) lights it up softly green while Alice hides in it (k 0..1). dry: a rustly bush, its leaves autumn-brown.
-  function buildHidingBush3d(kit, dry = false) {
+  // shine(k) lights it up softly green while Alice hides in it (k 0..1).
+  function buildHidingBush3d(kit) {
     const { mat } = kit, group = new THREE.Group(), bush = new THREE.Group();
     group.add(bush);
-    const DEEP = mat({ color: dry ? '#8a5a22' : '#2f6b2a', roughness: 0.95, emissive: '#8cff6a', emissiveIntensity: 0 }), LIGHT = mat({ color: dry ? '#c08a3a' : '#4a8f3a', roughness: 0.95, emissive: '#8cff6a', emissiveIntensity: 0 });
+    const DEEP = mat({ color: '#2f6b2a', roughness: 0.95, emissive: '#8cff6a', emissiveIntensity: 0 }), LIGHT = mat({ color: '#4a8f3a', roughness: 0.95, emissive: '#8cff6a', emissiveIntensity: 0 });
     const WHITE = mat({ color: '#fbf7ee', roughness: 0.6 }), PINK = mat({ color: '#f29bb8', roughness: 0.6 }), HEART = mat({ color: '#f2c94c', roughness: 0.6 });
     for (const [x, y, z, r, m] of [[0, 0.24, 0, 0.24, DEEP], [-0.16, 0.17, 0.06, 0.15, LIGHT], [0.16, 0.18, -0.04, 0.16, LIGHT], [0.05, 0.18, 0.16, 0.14, DEEP],
       [-0.06, 0.17, -0.16, 0.15, DEEP], [-0.05, 0.4, 0.04, 0.15, LIGHT], [0.1, 0.36, -0.06, 0.13, DEEP]]) {
@@ -14035,7 +14083,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     fountain: buildFountain3d, bench: buildBench3d,   // the Tea Party's landing lawn
     flowerbed: buildFlowerBed3d, flowerpot: buildFlowerPot3d, birdbath: buildBirdbath3d,   // (its garden)
     tortoise: buildTortoise3d, wateringcan: buildWateringCan3d, sundial: buildSundial3d, gardenhog: buildGardenHog3d,   // (its garden friends)
-    cardguard: buildCardGuard3d, hidingbush: (kit) => buildHidingBush3d(kit), drybush: (kit) => buildHidingBush3d(kit, true), bridge: (kit) => buildBridge3d(kit, L.SNEAK.span), crumbs: buildCrumbs3d,   // the Tulgey Wood's way in
+    cardguard: buildCardGuard3d, hidingbush: buildHidingBush3d, bridge: (kit) => buildBridge3d(kit, L.SNEAK.span), crumbs: buildCrumbs3d,   // the Tulgey Wood's way in
     ...Object.fromEntries(['#f07a2a', '#f4c430', '#e8e0d8', '#e8402a', '#f09a4a'].map((c, i) => [`fish${i}`, (kit) => buildFish3d(kit, c)])),
     chains: buildChains3d,
     fishviolet: (kit) => buildFish3d(kit, '#9b5cff', '#b07cff'), fishgolden: (kit) => buildFish3d(kit, '#ffb52e', '#ffcf5a'),
@@ -16608,9 +16656,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return { group, animate };
   }
 
-  // The garden gate (Map 2.0's exit): two stone posts with gold balls, an arch with a red heart, and two leaves of gold
-  // railings held shut by a golden padlock. With the golden key the padlock goes and the leaves swing open on a glow.
-  function gardenGate(own) {
+  // A garden gate (Map 2.0's exit, and the way out of the card soldiers' clearing): two stone posts with gold balls, an arch with a red heart, and two leaves of gold
+  // railings held shut by a golden padlock. Once isOpen() says so, the padlock goes and the leaves swing open on a glow.
+  function gardenGate(own, isOpen) {
     const group = new THREE.Group();
     const material = (color, glow) => own(fogged(new THREE.MeshStandardMaterial({
       color, roughness: 0.5, metalness: glow ? 0 : 0.3, emissive: glow || '#000000', emissiveIntensity: glow ? 1.6 : 1,
@@ -16649,8 +16697,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     return {
       group,
       animate: (now) => {
-        open += ((game && game.key ? 1 : 0) - open) * 0.06;
-        lock.visible = !(game && game.key);
+        const unlocked = !!game && !!isOpen();
+        open += ((unlocked ? 1 : 0) - open) * 0.06;
+        lock.visible = !unlocked;
         leaves.forEach((hinge, i) => { hinge.rotation.y = (i ? -1 : 1) * open * 1.4; });
       },
     };
