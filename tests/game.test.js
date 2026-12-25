@@ -1595,6 +1595,7 @@ test('200 Follow the White Rabbit mazes per difficulty: following the Rabbit alw
 
 // ---------- The Tulgey Wood ----------
 const woodGame = (seed = 1, difficulty = 'easy') => L.createGame({ seed, difficulty, wood: true });
+const soldierGame = (seed = 1, difficulty = 'easy') => L.createGame({ seed, difficulty, wood: true, soldiers: true });   // with the card soldiers, who are put away for now
 const indexOn = (g, t) => g.mainPath.findIndex((p) => p.x === t.x && p.y === t.y);
 
 // Walks Alice along the one way through: answering the Cat's riddle (wrong once, then right) and finding the Cat.
@@ -1667,14 +1668,15 @@ test('the Tulgey Wood’s way in: a meadow, a river crossed only by the long bri
     }
     for (let y = 0; y < g.height; y++) for (let x = br.x0; x <= br.x1; x++) assert.equal(woodTile(g, x, y), y === br.y ? 0 : 1, 'only the bridge crosses the river');
     assert.ok(L.isOpen(g, s.x1 + 2, br.y), 'and the clearing meets the maze');
-    assert.deepEqual(s.guards.map((q) => [q.x, q.y, q.dir]), L.SNEAK.guards.map((c, i) => (i % 2 ? [s.x0 - 1 + c, g.height - 2, -1] : [s.x0 - 1 + c, 1, 1])), 'taking turns: from the top, from the bottom');
+    assert.deepEqual(s.guards, [], 'the soldiers are put away');
+    assert.deepEqual(soldierGame(5, difficulty).sneak.guards.map((q) => [q.x, q.y, q.dir]), L.SNEAK.guards.map((c, i) => (i % 2 ? [s.x0 - 1 + c, g.height - 2, -1] : [s.x0 - 1 + c, 1, 1])), 'taking turns: from the top, from the bottom');
     assert.equal(br.gap, (br.x0 + br.x1) / 2, 'the missing plank in the middle of the bridge');
     assert.ok(!br.fixed);
     assert.ok(L.hidden(g, s.start), 'safe behind the short bush at the clearing’s edge');
     assert.equal(s.bushes.length, L.SNEAK.bushes.reduce((n, [, k]) => n + k, 0));
     for (const b of s.bushes) {
       assert.ok(b.x >= s.x0 && b.x <= s.x1 && b.y >= 1 && b.y <= g.height - 2, 'bushes in the clearing');
-      assert.ok(!s.guards.some((q) => q.x === b.x), 'never in a soldier’s way');
+      assert.ok(!L.SNEAK.guards.includes(b.x - s.x0 + 1), 'never in a soldier’s way');
     }
     assert.ok(g.rabbit && !g.rabbit.gone, 'the White Rabbit is there to walk her in');
     assert.deepEqual([g.rabbit.x, g.rabbit.y], [g.alice.x + 2, g.alice.y - 1], '…a little ahead of her, to her left');
@@ -1699,7 +1701,7 @@ test('a soldier sees a V ahead of him: wider the further it goes, up to his rang
 });
 
 test('hiding: in a bush, behind the short bush, or out of the clearing (meadow, bridge, wood), nobody sees Alice', () => {
-  const g = woodGame(7), s = g.sneak, b = s.bushes[0], X = s.x0 - 1;
+  const g = soldierGame(7), s = g.sneak, b = s.bushes[0], X = s.x0 - 1;
   assert.ok(L.hidden(g), 'in the meadow, where she starts');
   assert.ok(L.hidden(g, s.start), 'behind the short bush by the bridge');
   assert.ok(L.hidden(g, b), 'in a bush');
@@ -1715,7 +1717,7 @@ test('hiding: in a bush, behind the short bush, or out of the clearing (meadow, 
 });
 
 test('the soldiers march a step every few beats, turning round at the top and bottom of the clearing', () => {
-  const g = woodGame(9), [a, b] = g.sneak.guards, ys = [], dirs = [];
+  const g = soldierGame(9), [a, b] = g.sneak.guards, ys = [], dirs = [];
   for (let k = 0; k < 2 * L.SNEAK.every * (g.height - 1); k++) {
     L.tick(g);
     if ((k + 1) % L.SNEAK.every === 0) { ys.push([a.y, b.y]); dirs.push(a.dir); }
@@ -1727,7 +1729,7 @@ test('the soldiers march a step every few beats, turning round at the top and bo
 });
 
 test('spotted: “Halt!”, and back behind the bush by the bridge; caught stepping out, or as he marches up; past them, never again', () => {
-  const g = woodGame(11), s = g.sneak, mid = s.start.y, X = s.x0 - 1;
+  const g = soldierGame(11), s = g.sneak, mid = s.start.y, X = s.x0 - 1;
   g.alice = { ...s.start };
   s.guards[0] = { x: X + L.SNEAK.guards[0], y: mid - 3, dir: 1 };   // looking down at the way in
   for (let i = 1; i < s.guards.length; i++) s.guards[i] = { x: X + L.SNEAK.guards[i], y: 1, dir: -1 };   // far off, looking away
@@ -1763,11 +1765,11 @@ test('spotted: “Halt!”, and back behind the bush by the bridge; caught stepp
   g.alice = { x: X + 4, y: 4 };
   s.guards[0] = { x: X + 4, y: 3, dir: 1 };
   assert.equal(L.spotter(g), null);
-  assert.equal(L.fireflyTrail(woodGame(11)).length, 0, 'no fireflies while she’s sneaking (the soldiers would see them)');
+  assert.equal(L.fireflyTrail(soldierGame(11)).length, 0, 'no fireflies while she’s sneaking (the soldiers would see them)');
 });
 
 test('one soldier now and then turns round and looks the other way a moment, standing still, then marches on', () => {
-  const g = woodGame(31, 'medium'), s = g.sneak, { every, beats } = L.SNEAK.glance, q = s.guards[s.glancer];
+  const g = soldierGame(31, 'medium'), s = g.sneak, { every, beats } = L.SNEAK.glance, q = s.guards[s.glancer];
   q.y = 5;
   q.dir = 1;
   s.beats = (((every - 1 - s.glanceAt) % every) + every) % every;
@@ -1780,7 +1782,7 @@ test('one soldier now and then turns round and looks the other way a moment, sta
 
 test('on Easy, no soldier turns round on the way: only at the top and bottom of the clearing', () => {
   for (const seed of SEEDS.slice(0, 20)) {
-    const g = woodGame(seed), s = g.sneak;
+    const g = soldierGame(seed), s = g.sneak;
     for (let k = 0; k < 400; k++) {
       const before = s.guards.map((q) => ({ ...q }));
       L.guardBeat(s, g.height);
@@ -1807,7 +1809,7 @@ test('the golden key: in one bush, the same one on a restart, a different one fr
 });
 
 test('the soldiers’ gate: locked till Samyra finds the key in its bush; caught, she keeps it', () => {
-  const g = woodGame(37), s = g.sneak, mid = s.start.y, step = (at) => {   // into bush `at`, from above or below
+  const g = soldierGame(37), s = g.sneak, mid = s.start.y, step = (at) => {   // into bush `at`, from above or below
     const up = at.y > 1 ? 1 : -1;
     g.alice = { x: at.x, y: at.y - up };
     s.guards.forEach((q, i) => Object.assign(q, { y: i % 2 ? g.height - 2 : 1, dir: i % 2 ? 1 : -1 }));   // all looking away
@@ -1836,9 +1838,34 @@ test('the soldiers’ gate: locked till Samyra finds the key in its bush; caught
   assert.deepEqual(g.alice, s.gate);
 });
 
+test('the key hunt, with the soldiers put away: nobody catches her anywhere, the key opens the gate, and its bush glows after a few empty ones', () => {
+  for (const difficulty of DIFFS) {
+    const g = woodGame(37, difficulty), s = g.sneak, into = (b) => {
+      const down = b.y > 1;
+      g.alice = { x: b.x, y: b.y + (down ? -1 : 1) };
+      return L.move(g, down ? 'down' : 'up').map((e) => e.type);
+    };
+    for (let y = 1; y < g.height - 1; y++) for (let x = s.x0; x <= s.x1; x++) {
+      g.alice = { x, y };
+      assert.ok(!L.tick(g).some((e) => e.type === 'spotted'), `safe at ${x},${y}`);
+    }
+    const empty = s.bushes.filter((b) => b.x !== s.keyAt.x || b.y !== s.keyAt.y).slice(0, L.SNEAK.searchHelp);
+    for (const b of empty) {
+      assert.equal(L.sneakHint(g), null, 'no glow yet');
+      assert.deepEqual(into(b), ['moved', 'noKey']);
+    }
+    assert.deepEqual(L.sneakHint(g), s.keyAt, 'then the key’s own bush glows');
+    assert.deepEqual(into(s.keyAt), ['moved', 'foundKey']);
+    assert.equal(L.sneakHint(g), null);
+    g.alice = { x: s.x1, y: s.gate.y };
+    assert.ok(L.move(g, 'right').some((e) => e.type === 'sneaked'));
+    assert.ok(s.done);
+  }
+});
+
 test('caught three times, the soldiers march a beat slower', () => {
   const steps = (caught) => {
-    const g = woodGame(41), q = g.sneak.guards[0];
+    const g = soldierGame(41), q = g.sneak.guards[0];
     g.sneak.caught = caught;
     q.y = 1;
     q.dir = 1;
@@ -1851,7 +1878,7 @@ test('caught three times, the soldiers march a beat slower', () => {
 });
 
 test('caught: chained up with a padlock and back at the bush; not a step till it breaks loose, 20 seconds on', () => {
-  const g = woodGame(23), s = g.sneak, X = s.x0 - 1, mid = s.start.y, beats = Math.ceil(L.SNEAK.chainMs / g.cfg.tickMs);
+  const g = soldierGame(23), s = g.sneak, X = s.x0 - 1, mid = s.start.y, beats = Math.ceil(L.SNEAK.chainMs / g.cfg.tickMs);
   assert.equal(L.SNEAK.chainMs, 20000);
   g.alice = { ...s.start };
   s.guards[0] = { x: X + 3, y: mid - 3, dir: 1 };
@@ -2001,7 +2028,7 @@ test('feeding the fish on screen: the bread rests a moment after each tap, a gol
 });
 
 test('200 Tulgey Woods: there is always a way to creep to the golden key, then out through the gate', () => {
-  for (const seed of SEEDS) for (const difficulty of DIFFS) assert.ok(sneakable(woodGame(seed, difficulty)), `${difficulty} seed ${seed}`);
+  for (const seed of SEEDS) for (const difficulty of DIFFS) assert.ok(sneakable(soldierGame(seed, difficulty)), `${difficulty} seed ${seed}`);
 });
 
 test('the sticker book: the Cat’s sticker kept after the teapot, in story order', () => {
@@ -2013,7 +2040,7 @@ test('the sticker book: the Cat’s sticker kept after the teapot, in story orde
 test('the Tulgey Wood: a different soldier turns round, at a different time, and the Jabberwock wakes somewhere new each game', () => {
   const glancers = new Set(), wakes = [];
   for (let seed = 1; seed <= 60; seed++) {
-    const g = woodGame(seed, 'medium'), again = woodGame(seed, 'medium'), s = g.sneak;
+    const g = soldierGame(seed, 'medium'), again = soldierGame(seed, 'medium'), s = g.sneak;
     assert.ok(Number.isInteger(s.glancer) && s.glancer >= 0 && s.glancer < s.guards.length);
     assert.ok(Number.isInteger(s.glanceAt) && s.glanceAt >= 0 && s.glanceAt < L.SNEAK.glance.every);
     assert.deepEqual([s.glancer, s.glanceAt, g.jabberwock.wakes], [again.sneak.glancer, again.sneak.glanceAt, again.jabberwock.wakes], 'a restart keeps them');
@@ -3109,7 +3136,7 @@ test('the Looking-Glass: the next squares wait till nobody is talking, and a pau
 });
 
 test('soldier sneak stuck help: caught twice, the Rabbit’s tip as the padlock breaks; from the third catch, the next bush on the way glows', () => {
-  const g = woodGame(41), s = g.sneak, X = s.x0 - 1;
+  const g = soldierGame(41), s = g.sneak, X = s.x0 - 1;
   const freed = (caught) => {
     Object.assign(s, { caught, chained: 1 });
     return L.tick(g).find((e) => e.type === 'unchained');

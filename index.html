@@ -677,8 +677,11 @@ const MazeLogic = (() => {
   // ahead of him in a V: up to `range` tiles, and a tile further to each side for every tile ahead. Out in the open in his
   // V (or walking into him), and it's "Halt!": chained up with a padlock (for `chainMs`, then it breaks loose) and pushed back into the end of the bush maze (`back`). Hidden in a bush, behind
   // that one, or out of the clearing, nobody sees her. Between the bridge and the clearing, a little maze of tall bushes
-  // (`hedges` tiles across, never a straight way through) hides the soldiers from the bridge.
+  // (`hedges` tiles across, never a straight way through) hides the clearing from the bridge.
+  // The soldiers are put away for now (`soldiers` false; createGame can still ask for them, as their tests do): nobody
+  // can catch her in the clearing, and it's all about finding the golden key.
   const SNEAK = {
+    soldiers: false,
     meadow: 7, width: 16, span: 9, hedges: 7, range: 3, every: 2, chainMs: 20000,   // caught: chained up this long
     // One soldier now and then turns round, every `every` beats, and looks the other way for `beats` beats. Which one,
     // and when in his round, is new each game (`guard` is the one when there's no seed to choose by). Never on Easy.
@@ -1318,8 +1321,8 @@ const MazeLogic = (() => {
   // just past him. There are no tools there: each friend asks Alice a riddle instead, and nobody can hurt her.
   // chase: Follow the White Rabbit, where she follows the White Rabbit to his hole under the old oak (no creatures, no tools).
   // wood: the Tulgey Wood, where she looks for the Cheshire Cat (see WOOD).
-  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false, lead = 'samyra' } = {}) {
-    if (wood) return createWood(seed, difficulty, fog);
+  function createGame({ seed = newSeed(), difficulty = 'easy', fog = true, story = false, chase = false, wood = false, board = false, castle = false, candy = false, lead = 'samyra', soldiers = SNEAK.soldiers } = {}) {
+    if (wood) return createWood(seed, difficulty, fog, soldiers);
     if (board) return createBoard(seed, difficulty);
     if (castle) return createCastle(seed, difficulty);
     if (candy) return createCandy(seed, difficulty);
@@ -1390,7 +1393,7 @@ const MazeLogic = (() => {
     return state;
   }
 
-  function createWood(seed, difficulty, fog) {
+  function createWood(seed, difficulty, fog, soldiers) {
     const cfg = { ...DIFFICULTY[difficulty], creatures: 0, wanderers: 0, hearts: null, tickMs: WOOD.jabberwock.stepMs }, rng = makeRng(seed);
     // New each game, from the seed but apart from the maze's own: where the Jabberwock wakes, and which soldier turns round.
     const vary = makeRng((seed ^ 0x3b0c7a1) >>> 0), [w0, w1] = WOOD.wakes, wakeAt = w0 + (w1 - w0) * vary();
@@ -1402,7 +1405,7 @@ const MazeLogic = (() => {
       wood = woodLayout(maze, way, rng, wakeAt);
     }
     const { things, cat, tree, critters } = wood, of = (kind) => things.filter((t) => t.kind === kind);
-    const { sneak, bridge, ox, width, grid, start: begin, bushWay, hedges } = sneakLayout(maze, mid, rng), shift = (p) => ({ ...p, x: p.x + ox });
+    const { sneak, bridge, ox, width, grid, start: begin, bushWay, hedges } = sneakLayout(maze, mid, rng, soldiers), shift = (p) => ({ ...p, x: p.x + ox });
     sneak.glancer = Math.floor(vary() * SNEAK.guards.length);
     if (difficulty === 'easy') sneak.glancer = -1;   // (on Easy nobody does: they only turn at the ends of their march)
     sneak.glanceAt = Math.floor(vary() * SNEAK.glance.every);
@@ -1435,7 +1438,7 @@ const MazeLogic = (() => {
   // the meadow, a tile in from the hedge so the camera fits behind her), where she's sent back to (the clearing's edge, by
   // the bridge), the soldiers (taking turns: one at the top marching down, the next at the bottom marching up), how far
   // right the maze sits, and the whole ground.
-  function sneakLayout(maze, mid, rng) {
+  function sneakLayout(maze, mid, rng, soldiers) {
     const { meadow: M, width: C, span, hedges: W } = SNEAK, b0 = M + span + 1, b1 = b0 + W - 1, x0 = b1 + 1, x1 = x0 + C - 1, ox = x1 + 1;
     const width = ox + maze.width, height = maze.height;
     const grid = new Uint8Array(width * height).fill(1);
@@ -1468,7 +1471,7 @@ const MazeLogic = (() => {
       ox, width, grid, start: { x: 2, y: mid }, bushWay, hedges: { x0: b0, x1: b1 },
       sneak: {
         x0, x1, start: { x: x0, y: mid }, back: { x: b1, y: mid }, bushes, done: false, beats: 0, caught: 0, chained: 0, met: false, key: false, gate: { x: ox, y: mid }, bumped: false,
-        guards: SNEAK.guards.map((col, i) => ({ ...(i % 2 ? { x: x0 - 1 + col, y: height - 2, dir: -1 } : { x: x0 - 1 + col, y: 1, dir: 1 }), hold: 0, turnBack: false })),
+        guards: (soldiers ? SNEAK.guards : []).map((col, i) => ({ ...(i % 2 ? { x: x0 - 1 + col, y: height - 2, dir: -1 } : { x: x0 - 1 + col, y: 1, dir: 1 }), hold: 0, turnBack: false })),
       },
       bridge: { x0: M + 1, x1: M + span, y: mid, gap: M + 1 + (span - 1) / 2, fixed: false, told: false, fed: [] },   // the gap: its middle plank
     };
@@ -1626,11 +1629,12 @@ const MazeLogic = (() => {
   // Stuck help in the soldiers' clearing (caught SNEAK.glowAfter times or more, or she's looked in SNEAK.searchHelp bushes
   // and still has no key): the bush to creep to next, the nearest one in the next column on her way: to the key's bush
   // (either way across), or once she has the key, on towards the gate. Null before then, once she's past them all, or
-  // while she's chained up.
+  // while she's chained up. (With no soldiers about, there's nothing to creep past: it's the key's own bush.)
   function sneakHint(state) {
     const s = state.sneak;
     if (!s || s.done || s.chained > 0) return null;
     if (s.caught < SNEAK.glowAfter && (s.key || s.bushes.filter((b) => b.searched).length < SNEAK.searchHelp)) return null;
+    if (!s.guards.length) return s.key ? null : s.keyAt;
     const { x, y } = state.alice, goal = s.key ? s.x1 + 1 : s.keyAt.x, way = Math.sign(goal - x);
     if (!s.key && goal === x) return s.keyAt;
     const ahead = s.bushes.filter((b) => (b.x - x) * way > 0);
@@ -1647,7 +1651,7 @@ const MazeLogic = (() => {
     bush.searched = true;
     if (x === s.keyAt.x && y === s.keyAt.y) {
       s.key = true;
-      events.push({ type: 'foundKey', text: 'Samyra found the golden key! Now creep to the gate on the far side.' });
+      events.push({ type: 'foundKey', text: 'Samyra found the golden key! Now take it to the gate on the far side.' });
       return;
     }
     const glow = s.caught < SNEAK.glowAfter && s.bushes.filter((b) => b.searched).length === SNEAK.searchHelp;   // help starts now
@@ -2684,7 +2688,7 @@ const MazeLogic = (() => {
     if (state.sneak && !state.sneak.done) {
       if (nx > state.sneak.x1) {   // through the gate, into the wood: past the soldiers
         state.sneak.done = true;
-        events.push({ type: 'sneaked', text: 'Click! The golden key turns, and Samyra slips through the gate into the wood, past the last soldier!' });
+        events.push({ type: 'sneaked', text: 'Click! The golden key turns, and Samyra slips through the gate into the wood!' });
       } else {
         searchBush(state, events);
         spot(state, events);
@@ -3424,7 +3428,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     }
     if (game.wood) {
       if (again) {   // playing it again: just a word from the Rabbit
-        speak('rabbit', 'Back again? Over the bridge, past the soldiers, and find the Cat!', 3200, true);
+        speak('rabbit', 'Back again? Over the bridge, find the golden key, and then the Cat!', 3200, true);
         rabbitToGap(2400);
         say(BRIDGE_GOAL);
       } else {
@@ -3519,7 +3523,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
   // when she reaches them); then he hops off towards the bridge. A tap, Space or Enter skips it. [ms from the start, what happens]
   const WOOD_GOAL = 'Find the Cheshire Cat, before the Jabberwock finds you! The fireflies show the way. 😸';
   const BRIDGE_GOAL = 'Cross the bridge over the river! 🌉';
-  const SNEAK_GOAL = 'Find the golden key 🔑 hidden in a bush, then open the gate! Hide in the bushes 🌳 till the soldiers look away.';
+  const SNEAK_GOAL = 'Find the golden key 🔑 hidden in one of the green bushes 🌳, then open the gate!';
   const BOARD_GOAL = 'Find Dinah’s kitten 🐱 on the far side of the board! Watch the squares light up, then walk the same way.';
   // The Looking-Glass's opening: the storyteller, then the White Rabbit pops up beside Alice and tells her why she's
   // here (the kitten is lost across the board) and how to cross (watch the squares, walk the same way); then he's late.
@@ -3672,8 +3676,15 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     [24200, () => { speak('rabbit', 'Oh my ears and whiskers, look at the time! I’m late, I’m late!', 3400, true); sfx('pickup'); }],
     [27800, () => endWoodIntro()],
   ];
-  function briefSoldiers() {
-    woodIntro = { at: performance.now(), done: new Set(), steps: SOLDIERS_TALK, end: () => { rabbitLeaves(); say(SNEAK_GOAL); quietSince = performance.now(); } };
+  // With no soldiers about (see SNEAK.soldiers), he only tells her about the key.
+  const KEY_TALK = [
+    SOLDIERS_TALK[0],
+    [2800, () => speak('rabbit', 'A golden key is hidden in one of the bushes. Find it, and it will open the gate on the far side!', 5800, true)],
+    [8800, () => { speak('rabbit', 'Oh my ears and whiskers, look at the time! I’m late, I’m late!', 3400, true); sfx('pickup'); }],
+    [12400, () => endWoodIntro()],
+  ];
+  function briefClearing() {
+    woodIntro = { at: performance.now(), done: new Set(), steps: game.sneak.guards.length ? SOLDIERS_TALK : KEY_TALK, end: () => { rabbitLeaves(); say(SNEAK_GOAL); quietSince = performance.now(); } };
   }
 
   // The Rabbit leads the way: after `wait` ms he hops along the meadow to the bridge, up it, over the gap in one big hop,
@@ -4366,9 +4377,9 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     later(3800, () => { if (!el.cupsFish.hidden) closeCups(); });
     afterSaid(4000, () => {   // each once the last voice has finished (the Rabbit's line runs past 8 s)
       if (game !== from) return;
-      rabbitTip('Well done, Samyra! Now through the bushes… quietly. The soldiers are near!', null, 3800, true);
+      rabbitTip('Well done, Samyra! Now through the tall bushes, and out the other side!', null, 3800, true);
       rabbitOnward();
-      afterSaid(4200, () => { if (game === from) { caption('“Thank you, Samyra!” bubble the fish. “The Cheshire Cat went that way, past the soldiers!”', 4600, true); sfx('pickup'); } });
+      afterSaid(4200, () => { if (game === from) { caption('“Thank you, Samyra!” bubble the fish. “The Cheshire Cat went that way, through the garden gate!”', 4600, true); sfx('pickup'); } });
     });
   });
 
@@ -5306,7 +5317,7 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
     } else if (endKind === 'woodWon') {   // the Tulgey Wood: the Cat found; on through the portal, or play it again
       el.endIcon.textContent = '😸✨';
       el.endTitle.textContent = 'You found the Cheshire Cat!';
-      el.endText.textContent = told(`Samyra crossed the bridge, crept past the Queen’s soldiers and outran the Jabberwock. The Cat gave her a sticker for her book… and the portal glows open! (${stats})`);
+      el.endText.textContent = told(`Samyra crossed the bridge, found the golden key and outran the Jabberwock. The Cat gave her a sticker for her book… and the portal glows open! (${stats})`);
       el.btnAgain.textContent = 'Through the portal ▶';
     } else if (endKind === 'won' && game.tea) {   // the Tea Party
       el.endIcon.textContent = game.bonus ? '🗝️⭐' : '🗝️';
@@ -5675,12 +5686,12 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
             });
           } else if (ev.hint === 'glow') setTimeout(() => say('✨ Look, a bush is glowing gold! Creep into it when the soldier looks away.'), 2500);
           break;
-        case 'rabbitMeets': releaseAll(); setFacing('right', true); renderHud(); briefSoldiers(); break;
+        case 'rabbitMeets': releaseAll(); setFacing('right', true); renderHud(); briefClearing(); break;
         case 'noKey': say(ev.text); break;   // an empty bush
         case 'foundKey':   // the golden key, for the gate out of the soldiers' clearing
           sfx('win'); say(ev.text); renderHud(); banner('🔑 The golden key');
           sparkle(game.alice.x, game.alice.y, 'key');
-          narrate('Samyra found the golden key! Now creep to the gate.');
+          narrate('Samyra found the golden key! Now take it to the gate.');
           break;
         case 'gateLocked':
           sfx('blocked'); say(ev.text);
@@ -5688,11 +5699,11 @@ if (typeof module !== 'undefined') module.exports = MazeLogic;
           break;
         case 'sneaked': {   // and the Cat's grin shows her the way on
           sfx('clear');
-          banner('🔓 Past the soldiers!');
+          banner('🔓 The gate is open!');
           say(ev.text);
           renderHud();
           const from = game;
-          setTimeout(() => { if (game === from) { showGrin(performance.now(), 'Psst! This way, Samyra, before they find me!'); say(WOOD_GOAL); } }, 1600);
+          setTimeout(() => { if (game === from) { showGrin(performance.now(), 'Psst! This way, Samyra! Come and find me!'); say(WOOD_GOAL); } }, 1600);
           break;
         }
         case 'gap': {   // the bridge's missing plank: the Rabbit, over on the far side, tells her about the glowing fish
